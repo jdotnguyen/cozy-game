@@ -1,6 +1,8 @@
 import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 
+const nodeGlobals = { process: 'readonly', console: 'readonly', URL: 'readonly' }
+
 export default tseslint.config(
   { ignores: ['dist', 'node_modules', 'public', '.claude', '.agents', 'openspec'] },
   js.configs.recommended,
@@ -10,6 +12,10 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
     },
+  },
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: nodeGlobals },
   },
   {
     // The simulation must stay deterministic and headless (design.md, Decision 2).

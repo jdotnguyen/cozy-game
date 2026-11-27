@@ -8,11 +8,11 @@
 
 ## 2. Asset import and normalisation
 
-- [ ] 2.1 Write `scripts/import-assets.mjs`. It copies allowlisted GLBs, keeping each pack's `Textures/` folder beside them, from the Downloads packs into `public/assets/<pack>/`. The packs are Suburban, Commercial, Survival, Nature (its "GLTF format" folder) and Mini Characters. Then write `public/assets/CREDITS.md`. Verify: running the script twice produces the same file list, and a missing source pack gives a clear error.
-- [ ] 2.2 Create `src/assets/manifest.ts` (object id → GLB path, pack, scale, footprint, yaw offset, palette remap) and `src/assets/palette.ts`. Verify: a unit test checks that every manifest path exists under `public/assets/`.
-- [ ] 2.3 Build a dev-only lineup scene (`?scene=lineup`) showing a character, a suburban house, a Survival tree, a crate, a Nature flower and a 1×1 tile grid. Tune the scale factors until characters stand about ⅔ of a one-storey house and footprints fill their tiles. Verify: a screenshot of the lineup is saved to `docs/lineup.png` and reviewed with the user.
-- [ ] 2.4 Implement Nature Kit material recolouring at load time from `palette.ts`. Verify: the lineup scene shows the recoloured flower, and a unit test checks that every Nature material name used has a palette entry.
-- [ ] 2.5 Define the assembled sawmill, carpentry bench, market stall and storage shed as lists of pieces in the manifest. Verify: each renders as one group in the lineup scene at village scale.
+- [x] 2.1 Write `scripts/import-assets.mjs`. It copies allowlisted GLBs, keeping each pack's `Textures/` folder beside them, from the Downloads packs into `public/assets/<pack>/`. The packs are Suburban, Commercial, Survival, Nature (its "GLTF format" folder) and Mini Characters. Then write `public/assets/CREDITS.md`. Verify: running the script twice produces the same file list, and a missing source pack gives a clear error.
+- [x] 2.2 Create `src/assets/manifest.ts` (object id → GLB path, pack, scale, footprint, yaw offset, palette remap) and `src/assets/palette.ts`. Verify: a unit test checks that every manifest path exists under `public/assets/`.
+- [ ] 2.3 Build a dev-only lineup scene (`?scene=lineup`) showing a character, a suburban house, a Survival tree, a crate, a Nature flower and a 1×1 tile grid. Tune the scale factors until characters stand about ⅔ of a one-storey house and footprints fill their tiles. Verify: a screenshot of the lineup is saved to `docs/lineup.png` and reviewed with the user. _(Scales chosen and docs/lineup.png saved overnight; awaiting user review.)_
+- [x] 2.4 Implement Nature Kit material recolouring at load time from `palette.ts`. Verify: the lineup scene shows the recoloured flower, and a unit test checks that every Nature material name used has a palette entry.
+- [x] 2.5 Define the assembled sawmill, carpentry bench, market stall and storage shed as lists of pieces in the manifest. Verify: each renders as one group in the lineup scene at village scale.
 
 ## 3. Simulation core
 

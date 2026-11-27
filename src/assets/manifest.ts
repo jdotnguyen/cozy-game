@@ -1,0 +1,265 @@
+// Asset manifest: maps visual ids to Kenney GLBs with the per-pack scale that puts every
+// model on the shared 1-unit tile grid (design.md, Decision 4). Scales are data: tune them in
+// the lineup scene (?scene=lineup), not in rendering code.
+
+export type PackId = 'survival' | 'suburban' | 'commercial' | 'nature' | 'characters'
+
+/** Uniform scale per pack that converts its native grid to 1 world unit per tile. */
+export const PACK_SCALE: Record<PackId, number> = {
+  suburban: 2.25, // native grid step 0.4
+  commercial: 2.25,
+  survival: 2, // native grid step 0.5
+  nature: 2.4, // native 1.0 tiles, but its props read small next to the 2.0 kits
+  characters: 1.6, // tuned so a character is ~2/3 of a one-storey suburban house
+}
+
+export type Vec3 = readonly [number, number, number]
+
+export interface ModelDef {
+  pack: PackId
+  file: string
+  /** Multiplier on PACK_SCALE (default 1). A Vec3 scales non-uniformly. */
+  scale?: number | Vec3
+  /** Extra yaw in radians so the model's front faces +Z (the default facing). */
+  yaw?: number
+  /** Footprint in tiles (x, z) when placed on its own. */
+  footprint: readonly [number, number]
+  /** Nature Kit models get their materials recoloured from the palette. */
+  recolor?: boolean
+}
+
+export interface Piece {
+  model: ModelId
+  /** Position in tiles relative to the footprint centre (y is up). */
+  pos?: Vec3
+  yaw?: number
+  scale?: number | Vec3
+}
+
+export interface CompositeDef {
+  footprint: readonly [number, number]
+  pieces: readonly Piece[]
+  /** Optional point light (e.g. lamps), position relative to the footprint centre. */
+  light?: { pos: Vec3; color: string; intensity: number; distance: number }
+}
+
+const m = (pack: PackId, file: string, footprint: readonly [number, number] = [1, 1], extra: Partial<ModelDef> = {}): ModelDef => ({
+  pack,
+  file,
+  footprint,
+  ...(pack === 'nature' ? { recolor: true } : {}),
+  ...extra,
+})
+
+export const MODELS = {
+  // Nature & resources (Survival Kit is the primary source, design.md Decision 4)
+  tree: m('survival', 'tree'),
+  treeTall: m('survival', 'tree-tall'),
+  treeAutumn: m('survival', 'tree-autumn'),
+  stump: m('survival', 'tree-trunk', [1, 1], { scale: 1.4 }),
+  log: m('survival', 'tree-log'),
+  logSmall: m('survival', 'tree-log-small'),
+  rockA: m('survival', 'rock-a', [1, 1], { scale: 0.85 }),
+  rockB: m('survival', 'rock-b', [1, 1], { scale: 0.7 }),
+  rockC: m('survival', 'rock-c', [1, 1], { scale: 0.75 }),
+  grassTuft: m('survival', 'grass'),
+  grassTuftLarge: m('survival', 'grass-large'),
+  flowerRed: m('nature', 'flower_redA'),
+  flowerYellow: m('nature', 'flower_yellowA'),
+  flowerPurple: m('nature', 'flower_purpleA'),
+  flowerRedB: m('nature', 'flower_redB'),
+  flowerYellowB: m('nature', 'flower_yellowB'),
+  flowerPurpleB: m('nature', 'flower_purpleB'),
+  bush: m('nature', 'plant_bush'),
+  bushSmall: m('nature', 'plant_bushSmall'),
+  bushLarge: m('nature', 'plant_bushLarge'),
+  mushroom: m('nature', 'mushroom_red'),
+  lilyLarge: m('nature', 'lily_large'),
+  lilySmall: m('nature', 'lily_small'),
+  potSmall: m('nature', 'pot_small'),
+
+  // Item visuals (dropped piles and carried items)
+  itemWood: m('survival', 'resource-wood', [1, 1], { scale: 1.5 }),
+  itemPlanks: m('survival', 'resource-planks', [1, 1], { scale: 0.9 }),
+  itemStone: m('survival', 'resource-stone', [1, 1], { scale: 1.4 }),
+  itemBucket: m('survival', 'bucket', [1, 1], { scale: 1.3 }),
+  axe: m('survival', 'tool-axe'),
+  hammer: m('survival', 'tool-hammer'),
+  shovel: m('survival', 'tool-shovel'),
+
+  // Construction pieces
+  box: m('survival', 'box'),
+  boxLarge: m('survival', 'box-large'),
+  boxOpen: m('survival', 'box-open'),
+  chest: m('survival', 'chest'),
+  barrel: m('survival', 'barrel'),
+  workbench: m('survival', 'workbench'),
+  workbenchGrind: m('survival', 'workbench-grind'),
+  workbenchAnvil: m('survival', 'workbench-anvil'),
+  structure: m('survival', 'structure'),
+  structureRoof: m('survival', 'structure-roof'),
+  structureFloor: m('survival', 'structure-floor'),
+  structureCanvas: m('survival', 'structure-canvas'),
+  floor: m('survival', 'floor'),
+  signpost: m('survival', 'signpost'),
+  signpostSingle: m('survival', 'signpost-single'),
+  campfirePit: m('survival', 'campfire-pit'),
+  awning: m('commercial', 'detail-awning'),
+  awningWide: m('commercial', 'detail-awning-wide'),
+  parasolA: m('commercial', 'detail-parasol-a'),
+  parasolB: m('commercial', 'detail-parasol-b'),
+  overhangWide: m('commercial', 'detail-overhang-wide'),
+
+  // Houses (one-storey suburban houses used for cottages)
+  houseA: m('suburban', 'building-type-a', [3, 3]),
+  houseG: m('suburban', 'building-type-g', [3, 3]),
+  houseH: m('suburban', 'building-type-h', [3, 3]),
+  houseI: m('suburban', 'building-type-i', [3, 3]),
+  houseM: m('suburban', 'building-type-m', [3, 3]),
+  houseTwoStorey: m('suburban', 'building-type-b', [4, 3]),
+  fence: m('suburban', 'fence'),
+  fenceLow: m('suburban', 'fence-low'),
+  planter: m('suburban', 'planter'),
+  pathTile: m('suburban', 'path-short', [1, 1], { scale: 2.2 }),
+  pathStones: m('suburban', 'path-stones-short', [1, 1], { scale: 2.2 }),
+
+  // Characters (Mini Characters: every file carries the full animation set)
+  characterFemaleA: m('characters', 'character-female-a'),
+  characterFemaleB: m('characters', 'character-female-b'),
+  characterFemaleC: m('characters', 'character-female-c'),
+  characterFemaleD: m('characters', 'character-female-d'),
+  characterFemaleE: m('characters', 'character-female-e'),
+  characterFemaleF: m('characters', 'character-female-f'),
+  characterMaleA: m('characters', 'character-male-a'),
+  characterMaleB: m('characters', 'character-male-b'),
+  characterMaleC: m('characters', 'character-male-c'),
+  characterMaleD: m('characters', 'character-male-d'),
+  characterMaleE: m('characters', 'character-male-e'),
+  characterMaleF: m('characters', 'character-male-f'),
+  characterMaleG: m('characters', 'character-male-g'),
+  characterWorker: m('characters', 'character-worker'),
+  characterKnight: m('characters', 'character-knight'),
+  characterRobot: m('characters', 'character-robot'),
+  characterAlien: m('characters', 'character-alien'),
+} as const satisfies Record<string, ModelDef>
+
+export type ModelId = keyof typeof MODELS
+
+/** Characters the player can pick on the setup screen, and that townsfolk are drawn from. */
+export const PLAYER_CHARACTERS = [
+  'characterFemaleA', 'characterMaleA', 'characterFemaleB', 'characterMaleB',
+  'characterFemaleC', 'characterMaleC', 'characterWorker', 'characterRobot',
+] as const satisfies readonly ModelId[]
+
+export const TOWNSFOLK_CHARACTERS = [
+  'characterFemaleD', 'characterFemaleE', 'characterFemaleF', 'characterMaleD',
+  'characterMaleE', 'characterMaleF', 'characterMaleG', 'characterKnight', 'characterAlien',
+] as const satisfies readonly ModelId[]
+
+export const COTTAGE_MODELS = ['houseH', 'houseI', 'houseG', 'houseA', 'houseM'] as const satisfies readonly ModelId[]
+
+/** Production buildings assembled from kit pieces (design.md, Decision 5). */
+export const COMPOSITES = {
+  sawmill: {
+    footprint: [2, 2],
+    pieces: [
+      { model: 'structure', pos: [0, 0, 0], scale: [1.8, 1.5, 1.8] },
+      { model: 'structureRoof', pos: [0, 1.5, 0], scale: [1.2, 0.8, 1.2] },
+      { model: 'workbenchGrind', pos: [0, 0, 0], scale: 1.7 },
+      { model: 'log', pos: [-0.7, 0.12, 0.7], yaw: Math.PI / 2, scale: 0.55 },
+      { model: 'itemPlanks', pos: [0.6, 0, 0.7], yaw: Math.PI / 2 },
+      { model: 'itemBucket', pos: [0.75, 0, -0.7] },
+    ],
+  },
+  carpentryBench: {
+    footprint: [2, 1],
+    pieces: [
+      { model: 'workbench', pos: [-0.4, 0, 0], scale: 1.7 },
+      { model: 'workbench', pos: [0.4, 0, 0], scale: 1.7 },
+      { model: 'hammer', pos: [-0.35, 0.95, 0.05], yaw: 0.6, scale: [1.5, 1.5, 1.5] },
+      { model: 'itemPlanks', pos: [0.4, 1.0, 0], yaw: Math.PI / 2, scale: 0.6 },
+    ],
+  },
+  marketStall: {
+    footprint: [2, 2],
+    pieces: [
+      { model: 'workbench', pos: [-0.4, 0, 0.2], scale: 1.8 },
+      { model: 'workbench', pos: [0.4, 0, 0.2], scale: 1.8 },
+      { model: 'structure', pos: [0, 0, -0.1], scale: [2, 1.6, 1.3] },
+      { model: 'awningWide', pos: [0, 1.2, 0.1], scale: [1.1, 1, 1.6] },
+      { model: 'parasolA', pos: [0.85, 0, -0.75], scale: 1 },
+      { model: 'barrel', pos: [-0.8, 0, -0.7], scale: 0.9 },
+      { model: 'itemPlanks', pos: [0.4, 1.0, 0.2], yaw: Math.PI / 2, scale: 0.6 },
+    ],
+  },
+  storageShed: {
+    footprint: [2, 2],
+    pieces: [
+      { model: 'structure', pos: [0, 0, 0], scale: 1.9 },
+      { model: 'structureCanvas', pos: [0, 0, 0], scale: 1.9 },
+      { model: 'boxLarge', pos: [-0.35, 0, 0.35], scale: 1.2 },
+      { model: 'box', pos: [0.4, 0, 0.4], scale: 1.2 },
+    ],
+  },
+  crate: {
+    footprint: [1, 1],
+    pieces: [{ model: 'chest', pos: [0, 0, 0], scale: 1.6 }],
+  },
+  requestBoard: {
+    footprint: [1, 1],
+    pieces: [{ model: 'signpost', pos: [0, 0, 0], scale: 2.1 }],
+  },
+  bench: {
+    footprint: [1, 1],
+    pieces: [
+      { model: 'logSmall', pos: [0, 0.12, 0], yaw: Math.PI / 2, scale: 0.8 },
+    ],
+  },
+  birdhouse: {
+    footprint: [1, 1],
+    pieces: [
+      { model: 'stump', pos: [0, 0, 0], scale: [0.45, 3.4, 0.45] },
+      { model: 'box', pos: [0, 1.25, 0], scale: 1.1 },
+      { model: 'structureRoof', pos: [0, 1.5, 0], scale: 0.62 },
+    ],
+  },
+  fenceSection: {
+    footprint: [1, 1],
+    pieces: [{ model: 'fence', pos: [0, 0, 0], scale: 0.93 }],
+  },
+  lamp: {
+    footprint: [1, 1],
+    pieces: [
+      { model: 'stump', pos: [0, 0, 0], scale: [0.3, 5, 0.3] },
+      { model: 'potSmall', pos: [0, 1.85, 0], scale: 0.75 },
+    ],
+    light: { pos: [0, 2.0, 0], color: '#ffd28a', intensity: 6, distance: 6 },
+  },
+  flowerbed: {
+    footprint: [1, 1],
+    pieces: [
+      { model: 'planter', pos: [0, 0, 0], scale: 1.05 },
+      { model: 'flowerRed', pos: [-0.25, 0.3, 0], scale: 0.7 },
+      { model: 'flowerYellow', pos: [0.02, 0.3, 0.05], scale: 0.7 },
+      { model: 'flowerPurple', pos: [0.27, 0.3, -0.05], scale: 0.7 },
+    ],
+  },
+} as const satisfies Record<string, CompositeDef>
+
+export type CompositeId = keyof typeof COMPOSITES
+
+export function modelUrl(id: ModelId): string {
+  const def: ModelDef = MODELS[id]
+  return `/assets/${def.pack}/${def.file}.glb`
+}
+
+/** Final scale applied to a model: pack scale x model scale x piece scale. */
+export function modelScale(id: ModelId, pieceScale: number | Vec3 = 1): Vec3 {
+  const def: ModelDef = MODELS[id]
+  const base = PACK_SCALE[def.pack]
+  const ms = def.scale ?? 1
+  const toV = (s: number | Vec3): Vec3 => (typeof s === 'number' ? [s, s, s] : s)
+  const a = toV(ms)
+  const b = toV(pieceScale)
+  return [base * a[0] * b[0], base * a[1] * b[1], base * a[2] * b[2]]
+}

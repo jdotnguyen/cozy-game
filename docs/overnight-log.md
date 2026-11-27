@@ -15,4 +15,16 @@ Branch: `feat/single-player-slice`. There is one commit per task group. Newest e
 - 1.2: a deliberate violation produced 2 lint errors, and removing it made lint pass.
 - 1.3: `.gitignore` and the README with commands.
 
+### Group 2: Asset import and normalisation. Done except 2.3, which needs your review.
+- 2.1: `npm run import-assets` copies 132 files (7.7 MB) into `public/assets/<pack>/`. Two runs give identical output. A missing pack fails before anything is touched. **The imported assets are committed** so the repo runs without the Downloads folder.
+- 2.2: `src/assets/manifest.ts` holds models and composites, and `palette.ts` holds the colours. Tests check that every path and referenced texture exists.
+- 2.3: **for your review.** See `docs/lineup.png` (`npm run dev`, then open `/?scene=lineup`; add `&x=2.5&z=3&vh=4` to zoom in). Chosen scales:
+  - Suburban and Commercial ×2.25, Survival ×2.0, Nature ×2.4, characters ×1.6.
+  - A one-storey house is about 3 tiles wide and 1.7 tall, and characters are about 1.2 tall (≈⅔ of the house).
+  - Trees are about 2.8 tall on a 1-tile footprint.
+- 2.4: Nature materials are recoloured from the palette at load. A test checks that every material used has a palette entry.
+- 2.5: composites for the sawmill, carpentry bench, market stall and storage shed, plus the crate, request board, bench, birdhouse, fence, lamp (with a point light) and flowerbed.
+- **Decision:** with no bench or birdhouse model available, the bench is a small log and the birdhouse is a box on a pole with a mini roof.
+
 ## Blockers / for the user
+- **2.3:** review `docs/lineup.png`. To change proportions, edit `PACK_SCALE` and per-model `scale` in `src/assets/manifest.ts`.

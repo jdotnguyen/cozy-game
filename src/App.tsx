@@ -1,9 +1,8 @@
-import { Canvas } from '@react-three/fiber'
+import { LineupScene } from './render/LineupScene'
+
+const scene = new URLSearchParams(window.location.search).get('scene')
 
 export function App() {
-  return (
-    <Canvas>
-      <color attach="background" args={['#bfe3f2']} />
-    </Canvas>
-  )
+  if (import.meta.env.DEV && scene === 'lineup') return <LineupScene />
+  return <LineupScene />
 }

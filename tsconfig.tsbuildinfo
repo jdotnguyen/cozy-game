@@ -1,1 +1,1 @@
-{"root":["./src/app.tsx","./src/main.tsx","./src/sim/smoke.test.ts","./vite.config.ts"],"version":"5.9.3"}
+{"root":["./src/app.tsx","./src/main.tsx","./src/assets/manifest.test.ts","./src/assets/manifest.ts","./src/assets/palette.ts","./src/render/isocamera.tsx","./src/render/lineupscene.tsx","./src/render/models.tsx","./src/sim/smoke.test.ts","./vite.config.ts"],"version":"5.9.3"}
