@@ -4,6 +4,7 @@ import * as THREE from 'three'
 import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js'
 import { COMPOSITES, MODELS, modelScale, modelUrl, type CompositeId, type ModelDef, type ModelId, type Vec3 } from '../assets/manifest'
 import { NATURE_MATERIAL_REMAP } from '../assets/palette'
+import { NightGlow, NightLight } from './Lighting'
 
 const recolorCache = new Map<string, THREE.Material>()
 
@@ -83,7 +84,10 @@ export function Composite({ id, position = [0, 0, 0], yaw = 0, lightOn = true }:
         return <Model key={i} id={piece.model} position={piece.pos} yaw={piece.yaw} scale={piece.scale} />
       })}
       {light && lightOn && (
-        <pointLight position={light.pos as unknown as THREE.Vector3Tuple} color={light.color} intensity={light.intensity} distance={light.distance} />
+        <>
+          <NightLight position={light.pos as unknown as THREE.Vector3Tuple} color={light.color} intensity={light.intensity} distance={light.distance} />
+          <NightGlow position={light.pos as unknown as THREE.Vector3Tuple} />
+        </>
       )}
     </group>
   )

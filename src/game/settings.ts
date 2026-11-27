@@ -1,0 +1,48 @@
+// Player preferences (not part of a town save): volumes and graphics quality, kept in localStorage.
+import { useSyncExternalStore } from 'react'
+
+export interface Prefs {
+  musicVolume: number
+  sfxVolume: number
+  /** Ambient occlusion (design.md, Decision 6: on by default, can be turned off). */
+  ambientOcclusion: boolean
+}
+
+const KEY = 'cozy-town:prefs'
+const DEFAULTS: Prefs = { musicVolume: 0.5, sfxVolume: 0.7, ambientOcclusion: true }
+
+function load(): Prefs {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null
+    return raw ? { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Prefs>) } : { ...DEFAULTS }
+  } catch {
+    return { ...DEFAULTS }
+  }
+}
+
+let prefs = load()
+const listeners = new Set<() => void>()
+
+export function getPrefs(): Prefs {
+  return prefs
+}
+
+export function setPrefs(patch: Partial<Prefs>): void {
+  prefs = { ...prefs, ...patch }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(prefs))
+  } catch {
+    // storage unavailable: keep in memory only
+  }
+  for (const l of listeners) l()
+}
+
+export function usePrefs(): Prefs {
+  return useSyncExternalStore(
+    (cb) => {
+      listeners.add(cb)
+      return () => listeners.delete(cb)
+    },
+    () => prefs,
+  )
+}

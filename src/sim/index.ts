@@ -9,6 +9,7 @@ import './features/building'
 import './features/production'
 import './features/economy'
 import './features/workers'
+import './features/notebook'
 
 export * from './sim'
 export * from './newgame'

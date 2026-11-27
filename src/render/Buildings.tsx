@@ -5,6 +5,7 @@ import { COTTAGE_MODELS, type CompositeId } from '../assets/manifest'
 import { jsonEqual, useSession, useSimSelector } from '../game/hooks'
 import type { BuildingType, GameState } from '../sim'
 import { ISO_OFFSET } from './IsoCamera'
+import { NightLight } from './Lighting'
 import { Composite, Model } from './models'
 
 export const BUILDING_VISUAL: Record<BuildingType, CompositeId | 'cottage'> = {
@@ -26,7 +27,15 @@ export const rotToYaw = (rot: number) => (-rot * Math.PI) / 2
 
 export function BuildingVisual({ type, variant, lightOn = true }: { type: BuildingType; variant: number; lightOn?: boolean }) {
   const v = BUILDING_VISUAL[type]
-  if (v === 'cottage') return <Model id={COTTAGE_MODELS[variant % COTTAGE_MODELS.length] ?? 'houseH'} />
+  if (v === 'cottage') {
+    return (
+      <>
+        <Model id={COTTAGE_MODELS[variant % COTTAGE_MODELS.length] ?? 'houseH'} />
+        {/* lit windows after dusk */}
+        {lightOn && <NightLight position={[0, 0.9, 1.7]} color="#ffcf8a" intensity={4} distance={5} />}
+      </>
+    )
+  }
   return <Composite id={v} lightOn={lightOn} />
 }
 

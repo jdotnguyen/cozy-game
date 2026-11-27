@@ -5,6 +5,7 @@ import { useSession } from '../game/hooks'
 import { Blueprints } from './Blueprints'
 import { BuildTools } from './BuildTools'
 import { Buildings, fadeStats } from './Buildings'
+import { Effects } from './Effects'
 import { Players } from './Character'
 import { Floors } from './Floors'
 import { Ground, OwnedBoundary } from './Ground'
@@ -85,7 +86,6 @@ export function GameScene() {
   return (
     <>
       <SimDriver />
-      <color attach="background" args={['#a9dcef']} />
       <IsoCamera target={target} viewHeight={viewHeight} />
       <Lighting target={target} viewHeight={viewHeight} />
       <Suspense fallback={null}>
@@ -103,6 +103,7 @@ export function GameScene() {
         <InteractHighlight />
         <InWorldPanel />
       </Suspense>
+      <Effects />
     </>
   )
 }

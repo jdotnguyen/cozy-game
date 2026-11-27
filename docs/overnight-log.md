@@ -185,5 +185,27 @@ Branch: `feat/single-player-slice`. There is one commit per task group. Newest e
   - **Fix:** drei's `<Html>` renders in a separate React root and loses context, so `WorldHtml` re-provides the session.
 - 12 worker tests. 98 tests in total.
 
+### Group 11: Day/night, Notebook and HUD. Done.
+- 11.1 (`sim/time.ts`): the time of day is derived from the tick count, so it needs no saving.
+  - An 8-minute day starting at 07:12.
+  - Nothing in the rules reads it except the napper's schedule. A test shows identical yields and speeds by day and by night.
+  - `Lighting.tsx` blends sun and sky colour, intensity and background through dawn, day, dusk and night.
+  - Lamps get a point light plus a glowing bulb, and cottages get a warm window light that fades in at night.
+  - N8AO ambient occlusion (half resolution, performance quality) is on by default and can be turned off in the pause menu (saved in localStorage).
+  - Screenshots: `docs/hud-day.png`, `docs/hud-night.png`.
+- 11.2 (`features/notebook.ts`): 9 ordered goals, from chopping logs to buying land.
+  - Completion is tracked from stats continuously, even when hidden or not yet shown. The 4 next unclaimed goals are shown.
+  - Rewards are claimed once each (10–20 coins). Hiding the Notebook is a saved setting.
+  - 7 tests.
+- 11.3 (HUD):
+  - Top bar: coins, day and clock with a phase icon, charm.
+  - Backpack bar with 8 clickable slots.
+  - Collapsible Notebook with a key-help line.
+  - Notices fade on their own.
+  - Escape pause menu: resume, music and effects volume, Notebook visibility, AO toggle, export, save and quit.
+  - Escape closes an open panel first, then leaves a build tool, then pauses.
+  - Browser-verified: the tick count stops while paused, and notices disappear on their own.
+- **Decision:** the "lit windows" are a warm point light at each cottage's front. The Kenney cottage windows are part of a shared texture and can't be lit separately.
+
 ## Blockers / for the user
 - **2.3:** review `docs/lineup.png`. To change proportions, edit `PACK_SCALE` and per-model `scale` in `src/assets/manifest.ts`.

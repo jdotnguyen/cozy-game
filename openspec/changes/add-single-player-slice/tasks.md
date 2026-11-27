@@ -71,9 +71,9 @@
 
 ## 11. Day/night, Notebook and HUD
 
-- [ ] 11.1 Implement the day cycle in the simulation, plus rendering of lighting and colour grading (warm day, cool night, glowing lamps and windows). Verify: a test checks that yields and speeds are identical at night, and in the browser night is cool-tinted and lamps glow.
-- [ ] 11.2 Implement the Mayor's Notebook: ordered goals, progress tracked even while hidden or not yet visible, claimable coin rewards, collapse, and start hidden. Verify: tests show a goal met early is complete when it appears and claiming adds coins once.
-- [ ] 11.3 Implement the HUD: top bar (coins, time, charm), backpack bar, side Notebook panel, in-world labels and panels, gentle notices, and the Escape pause menu. Verify: in the browser no panel covers the view unless opened, notices fade on their own, and Escape pauses the simulation (tick count stops).
+- [x] 11.1 Implement the day cycle in the simulation, plus rendering of lighting and colour grading (warm day, cool night, glowing lamps and windows). Verify: a test checks that yields and speeds are identical at night, and in the browser night is cool-tinted and lamps glow.
+- [x] 11.2 Implement the Mayor's Notebook: ordered goals, progress tracked even while hidden or not yet visible, claimable coin rewards, collapse, and start hidden. Verify: tests show a goal met early is complete when it appears and claiming adds coins once.
+- [x] 11.3 Implement the HUD: top bar (coins, time, charm), backpack bar, side Notebook panel, in-world labels and panels, gentle notices, and the Escape pause menu. Verify: in the browser no panel covers the view unless opened, notices fade on their own, and Escape pauses the simulation (tick count stops).
 
 ## 12. Save and load
 

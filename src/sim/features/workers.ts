@@ -7,6 +7,7 @@ import { approachTiles, findPath } from '../path'
 import { pick } from '../rng'
 import type { SimContext } from '../sim'
 import { system } from '../systems'
+import { timeOfDay } from '../time'
 import { ITEMS, TICK_HZ, TUNING } from '../tuning'
 import type {
   BuildingEntity, Entity, EntityId, GameState, ItemKind, Job, JobKind, PileEntity, Quirk, ResidentEntity, TreeEntity, WorkerAction, WorkerTask,
@@ -31,7 +32,7 @@ export const QUIRK_TEXT: Record<Quirk, string> = {
 
 /** Most work actions a resident does in one day. Quirks fit in the remaining slack, so output is unchanged. */
 export const DAILY_ACTION_CAP = 140
-const NAP_AT = 0.55 // fraction of the day
+const NAP_AT = 0.55 // time of day: just after lunch (13:12)
 const RETRY = 40 // ticks between idle retries
 const CARRY_DELIVER_AT = 12
 
@@ -406,7 +407,8 @@ function plan(s: GameState, r: ResidentEntity): WorkerTask {
   if (!job) return idle('', RETRY * 2)
   if (r.actionsToday >= DAILY_ACTION_CAP) return idle('Done for the day', RETRY * 4)
   // Scheduled nap (napper quirk): sit for a while after lunch, once a day.
-  if (r.quirk === 'napper' && !r.nappedToday && dayFraction(s) >= NAP_AT) {
+  const tod = timeOfDay(s)
+  if (r.quirk === 'napper' && !r.nappedToday && tod >= NAP_AT && tod < TUNING.duskAt) {
     r.nappedToday = true
     return { t: 'nap', ticks: TUNING.napTicks }
   }

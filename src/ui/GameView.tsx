@@ -8,28 +8,42 @@ import { createSession } from '../game/session'
 import type { GameState } from '../sim'
 import { GameScene } from '../render/GameScene'
 import { BuildHint, BuildMenu } from './BuildMenu'
+import { BackpackBar, NotebookPanel, Notices, PauseMenu, TopBar } from './Hud'
 import { WorkerTools } from './WorkerTools'
 
-export function GameView({ initial, onQuit }: { initial: GameState; onQuit: (state: GameState) => void }) {
+export interface GameViewProps {
+  initial: GameState
+  onQuit: (state: GameState) => void
+  onExport?: (state: GameState) => void
+  /** Called with the live session so the app can wire autosave. */
+  onSession?: (session: ReturnType<typeof createSession>) => void | (() => void)
+}
+
+export function GameView({ initial, onQuit, onExport, onSession }: GameViewProps) {
   const session = useMemo(() => createSession(initial), [initial])
   useEffect(() => {
     // Exposed for debugging and automated browser checks.
     ;(window as unknown as { cozy?: unknown }).cozy = session
-  }, [session])
+    return onSession?.(session) ?? undefined
+  }, [session, onSession])
   const keys = useMemo<KeyHandlers>(
     () => ({
       onBuild: () => toggleBuild(session),
       onRotate: () => rotateTool(session),
       onEscape: () => {
-        if (session.ui.mode.kind !== 'play') setMode(session, { kind: 'play' })
+        if (session.ui.panel) session.setUi({ panel: null })
+        else if (session.ui.mode.kind !== 'play') setMode(session, { kind: 'play' })
         else session.setUi({ paused: !session.ui.paused })
       },
-      onNotebook: () => session.setUi({ notebookOpen: !session.ui.notebookOpen }),
+      onNotebook: () => {
+        const next = !session.ui.notebookOpen
+        session.setUi({ notebookOpen: next })
+        session.send({ type: 'setNotebookHidden', hidden: !next })
+      },
     }),
     [session],
   )
   useKeyboard(session, keys)
-  void onQuit
   return (
     <SessionContext.Provider value={session}>
       <div className="game" onContextMenu={(e) => e.preventDefault()}>
@@ -37,9 +51,14 @@ export function GameView({ initial, onQuit }: { initial: GameState; onQuit: (sta
           <GameScene />
         </Canvas>
         <div className="hud">
+          <TopBar />
           <BuildMenu />
           <BuildHint />
           <WorkerTools />
+          <NotebookPanel />
+          <BackpackBar />
+          <Notices />
+          <PauseMenu onExport={() => onExport?.(session.state())} onQuit={() => onQuit(session.state())} />
         </div>
       </div>
     </SessionContext.Provider>
