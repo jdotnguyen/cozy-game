@@ -77,8 +77,8 @@
 
 ## 12. Save and load
 
-- [ ] 12.1 Implement the versioned save wrapper, IndexedDB storage, the town index, autosave (every 60 seconds and on page hide), and the migration chain. Verify: a round-trip test shows the loaded state equals the saved state, and in the browser closing and reopening the tab continues the town.
-- [ ] 12.2 Implement the title-screen town list (continue, new, delete with confirmation) and export/import of `.cozytown.json` with validation. Verify: tests show an invalid or newer-version import is rejected without changing existing saves, and in the browser an exported file imports as a playable town.
+- [x] 12.1 Implement the versioned save wrapper, IndexedDB storage, the town index, autosave (every 60 seconds and on page hide), and the migration chain. Verify: a round-trip test shows the loaded state equals the saved state, and in the browser closing and reopening the tab continues the town.
+- [x] 12.2 Implement the title-screen town list (continue, new, delete with confirmation) and export/import of `.cozytown.json` with validation. Verify: tests show an invalid or newer-version import is rejected without changing existing saves, and in the browser an exported file imports as a playable town.
 
 ## 13. Audio and credits
 

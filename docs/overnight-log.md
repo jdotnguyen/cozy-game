@@ -207,5 +207,19 @@ Branch: `feat/single-player-slice`. There is one commit per task group. Newest e
   - Browser-verified: the tick count stops while paused, and notices disappear on their own.
 - **Decision:** the "lit windows" are a warm point light at each cottage's front. The Kenney cottage windows are part of a shared texture and can't be lit separately.
 
+### Group 12: Save and load. Done.
+- 12.1 (`game/saves.ts`):
+  - Saves are versioned (`formatVersion: 1`) and wrap the whole game state. The time of day comes from the tick count, so it is included automatically.
+  - Stored in IndexedDB through idb-keyval, one key per town plus a town index.
+  - Autosave every 60 s of game time, when the page is hidden, when it unloads, and on quit.
+  - Saving serialises a deep copy.
+  - A migration chain (`MIGRATIONS`, empty for v1) runs on load.
+- 12.2:
+  - The title screen lists towns with day and coins. Each has Continue and a two-step Delete: 🗑, then "Delete forever" or "Keep". No browser `confirm()` dialogs.
+  - Export downloads `<Town-Name>.cozytown.json`.
+  - Import validates the file (shape, array lengths, version) and always adds a new town. Bad files show a friendly error and change nothing.
+- **Tests:** 7 (fake-indexeddb), covering round-trip equality, a loaded town simulating identically, list and delete, export → import, rejecting invalid or newer saves, and the version field.
+- **Browser-verified:** reload and continue (coins and backpack restored), export and re-import (two towns), bad import rejected, delete confirmation.
+
 ## Blockers / for the user
 - **2.3:** review `docs/lineup.png`. To change proportions, edit `PACK_SCALE` and per-model `scale` in `src/assets/manifest.ts`.
