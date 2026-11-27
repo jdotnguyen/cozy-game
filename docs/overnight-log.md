@@ -86,5 +86,16 @@ Branch: `feat/single-player-slice`. There is one commit per task group. Newest e
   - Item piles render with the item models.
   - Tree and rock interactions (chop, mine), pick-up, dropping and planting were built here because E needed something to act on. Groups 6 and 8 add their tests.
 
+### Group 6: Inventory. Done.
+- 6.1: 8 slots of 99.
+  - Stacking tops up existing stacks first, then overflows into free slots.
+  - A full backpack leaves the pile in the world with a "Backpack full" notice (a notice, not a rejection).
+  - X drops the active stack as a pile you can pick up again.
+- 6.2: `features/storage.ts`.
+  - On a crate or shed, E deposits the active slot or the last-carried item. With empty hands it opens the panel (via an `openPanel` event).
+  - `storageTransfer` moves items in or out, limited by available space. The panel can be used from slightly further than E's reach.
+- `construct.ts:makeBuilding` creates finished buildings for blueprints, decorations and tests.
+- 11 tests.
+
 ## Blockers / for the user
 - **2.3:** review `docs/lineup.png`. To change proportions, edit `PACK_SCALE` and per-model `scale` in `src/assets/manifest.ts`.

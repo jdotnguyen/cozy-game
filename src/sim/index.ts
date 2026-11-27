@@ -4,6 +4,7 @@ import './features/land'
 import './features/interact'
 import './features/items'
 import './features/trees'
+import './features/storage'
 
 export * from './sim'
 export * from './newgame'

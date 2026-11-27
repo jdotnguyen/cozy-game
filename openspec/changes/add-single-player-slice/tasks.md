@@ -38,8 +38,8 @@
 
 ## 6. Inventory
 
-- [ ] 6.1 Implement the 8-slot, 99-per-stack backpack with stacking, overflow, a full-backpack notice event, and dropping stacks as item piles. Verify: tests cover stacking, overflow into a new slot, a full backpack leaving the item in the world, and drop then pick up again.
-- [ ] 6.2 Implement storage crate deposit and withdraw. Verify: tests cover moving items between backpack and crate within available space.
+- [x] 6.1 Implement the 8-slot, 99-per-stack backpack with stacking, overflow, a full-backpack notice event, and dropping stacks as item piles. Verify: tests cover stacking, overflow into a new slot, a full backpack leaving the item in the world, and drop then pick up again.
+- [x] 6.2 Implement storage crate deposit and withdraw. Verify: tests cover moving items between backpack and crate within available space.
 
 ## 7. Building
 
