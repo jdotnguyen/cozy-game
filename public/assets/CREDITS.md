@@ -8,6 +8,15 @@
 - Nature Kit: https://kenney.nl/assets/nature-kit
 - Mini Characters: https://kenney.nl/assets/mini-characters
 
-Music: see src/audio/tracks.ts (each track lists its author and licence).
+Sound effects by Kenney, CC0 1.0:
+
+- Impact Sounds
+- Interface Sounds
+- RPG Audio
+- Music Jingles
+
+Saw sound (audio/sfx/generated/) generated with ElevenLabs (https://elevenlabs.io) via scripts/gen-sfx.mjs.
+
+Music from Open Lofi by btahir (https://github.com/btahir/open-lofi), CC0 1.0. Track list: src/audio/tracks.ts.
 
 Kenney asks for nothing, but credit is appreciated. Thank you, Kenney!

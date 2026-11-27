@@ -285,6 +285,7 @@ export type SimEvent =
   | { type: 'drop'; x: number; z: number }
   | { type: 'place'; x: number; z: number }
   | { type: 'deliver'; x: number; z: number }
+  | { type: 'sawmillLoaded'; logs: number; x: number; z: number }
   | { type: 'buildComplete'; id: EntityId; x: number; z: number }
   | { type: 'coins'; amount: number; x: number; z: number }
   | { type: 'crafted'; item: ItemKind; playerId: PlayerId }

@@ -72,9 +72,12 @@ export function spawnResident(s: GameState, cottage: BuildingEntity, ctx: SimCon
     sz = Math.floor(g / s.map.w)
     path = []
   }
+  // Townsfolk never wear the same look as a mayor.
+  const mayorLooks = new Set(Object.values(s.players).map((p) => p.character))
+  const looks = TOWNSFOLK_MODELS.filter((m) => !mayorLooks.has(m))
   const r: ResidentEntity = {
     id: newId(s), kind: 'resident', name,
-    character: TOWNSFOLK_MODELS[n % TOWNSFOLK_MODELS.length] as string,
+    character: looks[n % looks.length] as string,
     quirk: pick(s.rng, QUIRKS),
     homeId: cottage.id, x: sx + 0.5, z: sz + 0.5, facing: 0,
     job: null, offer: null, demos: {}, carrying: null,

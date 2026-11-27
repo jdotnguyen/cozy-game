@@ -11,6 +11,7 @@ import { Floors } from './Floors'
 import { Ground, OwnedBoundary } from './Ground'
 import { InteractHighlight } from './Highlight'
 import { IsoCamera } from './IsoCamera'
+import { InteractHint, ItemPopups } from './WorldHints'
 import { Lighting } from './Lighting'
 import { Scatter, TreesAndRocks } from './Nature'
 import { InWorldPanel } from './Panels'
@@ -101,6 +102,8 @@ export function GameScene() {
         <Players />
         <Residents />
         <InteractHighlight />
+        <InteractHint />
+        <ItemPopups />
         <InWorldPanel />
       </Suspense>
       <Effects />

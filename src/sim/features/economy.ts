@@ -34,7 +34,7 @@ export function sellAt(s: GameState, stall: BuildingEntity, item: ItemKind, qty:
 }
 
 /** What E sells: the active slot if sellable, otherwise the first raw/processed good (never decorations by accident). */
-function itemToSell(p: Player): ItemKind | null {
+export function itemToSell(p: Player): ItemKind | null {
   const active = p.backpack[p.activeSlot]
   if (active && priceOf(active.item) !== null) return active.item
   for (const item of ['plank', 'log', 'stone'] as ItemKind[]) if (countItem(p.backpack, item) > 0) return item

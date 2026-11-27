@@ -5,4 +5,9 @@ dist/
 coverage/
 test-results/
 .claude/settings.local.json
+# Secrets (API keys). Never commit; see scripts/gen-sfx.mjs
+.env
+.env.*
+!.env.example
 .playwright-mcp/
+*.tsbuildinfo

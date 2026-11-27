@@ -1,6 +1,9 @@
+import fs from 'node:fs'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { SimEvent } from '../sim'
 import { busVolume, cuesFor, SOUND_FILES, SYNTH } from './sounds'
+import { MUSIC_TRACKS, nextTrack } from './tracks'
 
 describe('audio mapping', () => {
   it('maps actions to their sounds: chop, pick-up, place, build complete, coin pop', () => {
@@ -34,7 +37,44 @@ describe('audio mapping', () => {
     expect(busVolume('sfx', { ...prefs, musicVolume: 0 })).toBe(0.2)
   })
 
-  it('every sound slot has a placeholder until files are added', () => {
+  it('every sound slot has a placeholder synth as a fallback', () => {
     for (const k of Object.keys(SOUND_FILES)) expect(SYNTH).toHaveProperty(k)
+  })
+
+  it('loading logs into a sawmill plays the saw', () => {
+    expect(cuesFor([{ type: 'sawmillLoaded', logs: 5, x: 0, z: 0 }], 'p1', 0, 0).map((c) => c.sfx)).toEqual(['saw'])
+  })
+
+  it('a felled tree has its own heavier thud', () => {
+    expect(cuesFor([{ type: 'treeFelled', id: 't', x: 0, z: 0 } as SimEvent], 'p1', 0, 0).map((c) => c.sfx)).toEqual(['fell'])
+  })
+})
+
+const publicDir = path.resolve(__dirname, '../../public/assets/audio')
+
+describe('audio files', () => {
+  it('every sound slot is filled and each file exists (run npm run import-assets)', () => {
+    for (const [slot, files] of Object.entries(SOUND_FILES)) {
+      expect(files.length, slot).toBeGreaterThan(0)
+      for (const f of files) expect(fs.existsSync(path.join(publicDir, 'sfx', f)), f).toBe(true)
+    }
+  })
+
+  it('every music track exists, has a credit, and both moods have music', () => {
+    for (const t of MUSIC_TRACKS) {
+      expect(fs.existsSync(path.join(publicDir, 'music', t.file)), t.file).toBe(true)
+      expect(t.author && t.license).toBeTruthy()
+    }
+    expect(MUSIC_TRACKS.some((t) => t.mood === 'day')).toBe(true)
+    expect(MUSIC_TRACKS.some((t) => t.mood === 'night')).toBe(true)
+  })
+
+  it('the playlist moves on to a different track for the same mood', () => {
+    const night = MUSIC_TRACKS.filter((t) => t.mood === 'night')
+    for (let i = 0; i < 20; i++) {
+      const next = nextTrack('night', night[0]!, i / 20)!
+      expect(next.mood).toBe('night')
+      expect(next).not.toBe(night[0])
+    }
   })
 })

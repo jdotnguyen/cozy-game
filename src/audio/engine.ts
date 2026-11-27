@@ -1,11 +1,11 @@
 // Howler-based audio with separate effects and music buses (design.md, Decision 12).
 import { Howl, Howler } from 'howler'
 import { getPrefs } from '../game/settings'
-import { busVolume, SOUND_FILES, SYNTH, type Sfx } from './sounds'
-import { MUSIC_TRACKS, type MusicTrack } from './tracks'
+import { busVolume, FIXED_PITCH, SOUND_FILES, SYNTH, type Sfx } from './sounds'
+import { MUSIC_TRACKS, nextTrack, type MusicTrack } from './tracks'
 
 const howls = new Map<string, Howl>()
-let music: { track: MusicTrack; howl: Howl } | null = null
+let music: { track: MusicTrack; howl: Howl; mood: 'day' | 'night' } | null = null
 
 /** Plays-per-sound counter, exposed for automated checks. */
 export const audioStats: Record<string, number> = {}
@@ -57,28 +57,38 @@ export function playSfx(sfx: Sfx, gain = 1): void {
     const h = howlFor(`/assets/audio/sfx/${src}`)
     const id = h.play()
     h.volume(vol, id)
-    h.rate(0.92 + Math.random() * 0.16, id)
+    if (!FIXED_PITCH.has(sfx)) h.rate(0.92 + Math.random() * 0.16, id)
   } else {
     synth(sfx, vol)
   }
 }
 
-/** Start or switch the looping music to suit the time of day. No tracks = silence. */
-export function updateMusic(mood: 'day' | 'night'): void {
+const FADE_MS = 2500
+
+/** Crossfade from whatever is playing to the next track for `mood`. */
+function startTrack(mood: 'day' | 'night'): void {
+  const want = nextTrack(mood, music?.track ?? null, Math.random())
+  if (!want) return
   const vol = busVolume('music', getPrefs())
-  if (music) music.howl.volume(vol)
-  if (!MUSIC_TRACKS.length) return
-  const want = MUSIC_TRACKS.find((t) => t.mood === mood) ?? MUSIC_TRACKS.find((t) => t.mood === 'any') ?? MUSIC_TRACKS[0]
-  if (!want || music?.track === want) return
   const old = music
-  const howl = new Howl({ src: [`/assets/audio/music/${want.file}`], loop: true, volume: 0, html5: true })
+  const howl = new Howl({ src: [`/assets/audio/music/${want.file}`], volume: 0, html5: true })
+  // A playlist, not a loop: when a track ends, the next one for the current time of day follows.
+  howl.once('end', () => {
+    if (music?.howl === howl) startTrack(music.mood)
+  })
   howl.play()
-  howl.fade(0, vol, 2500)
-  music = { track: want, howl }
+  howl.fade(0, vol, FADE_MS)
+  music = { track: want, howl, mood }
   if (old) {
-    old.howl.fade(old.howl.volume(), 0, 2500)
-    setTimeout(() => old.howl.unload(), 2600)
+    old.howl.fade(old.howl.volume(), 0, FADE_MS)
+    setTimeout(() => old.howl.unload(), FADE_MS + 100)
   }
+}
+
+/** Keep music playing and suited to the time of day (switches on dawn and dusk). No tracks = silence. */
+export function updateMusic(mood: 'day' | 'night'): void {
+  if (!MUSIC_TRACKS.length) return
+  if (!music || music.mood !== mood) startTrack(mood)
 }
 
 /** Apply bus volumes after a settings change: music only touches music, effects only effects. */

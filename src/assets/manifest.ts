@@ -148,7 +148,7 @@ export type ModelId = keyof typeof MODELS
 /** Characters the player can pick on the setup screen, and that townsfolk are drawn from. */
 export const PLAYER_CHARACTERS = [
   'characterFemaleA', 'characterMaleA', 'characterFemaleB', 'characterMaleB',
-  'characterFemaleC', 'characterMaleC', 'characterWorker', 'characterRobot',
+  'characterFemaleC', 'characterMaleC', 'characterMaleD', 'characterWorker', 'characterRobot',
 ] as const satisfies readonly ModelId[]
 
 export const TOWNSFOLK_CHARACTERS = [

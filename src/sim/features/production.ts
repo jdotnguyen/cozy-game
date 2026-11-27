@@ -44,7 +44,8 @@ onInteractBuilding('sawmill', (s, p, b, ctx) => {
   }
   if (p.carried === 'log' && countItem(p.backpack, 'log') === 0) p.carried = p.backpack.find(Boolean)?.item ?? null
   startActing(p, 6)
-  ctx.emit({ type: 'deliver', x: b.x + b.w / 2, z: b.z + b.d / 2 })
+  const [cx, cz] = [b.x + b.w / 2, b.z + b.d / 2]
+  ctx.emit(fed > 0 ? { type: 'sawmillLoaded', logs: fed, x: cx, z: cz } : { type: 'deliver', x: cx, z: cz })
 })
 
 // Sawmills process one log at a time. Planks wait for collection; sawdust drops into a bin and

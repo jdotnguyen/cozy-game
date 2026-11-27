@@ -7,6 +7,7 @@ export const CHARACTER_LABELS: Record<(typeof PLAYER_CHARACTERS)[number], string
   characterMaleB: 'Dev',
   characterFemaleC: 'Esme',
   characterMaleC: 'Finn',
+  characterMaleD: 'Bryan',
   characterWorker: 'Gus',
   characterRobot: 'Bolt',
 }

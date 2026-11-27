@@ -1,26 +1,41 @@
 // Sound slots and the sim-event -> sound mapping (art-and-audio spec).
-// SOUND_FILES are EMPTY SLOTS (task 13.1): once Kenney audio packs are downloaded, put the chosen
-// .ogg files under public/assets/audio/sfx/ and list them here. Until then each slot falls back to
-// a short synthesised placeholder so the game is not silent.
+// Files come from the Kenney audio packs (CC0), copied by `npm run import-assets` into
+// public/assets/audio/sfx/<pack>/. A slot with no files falls back to a synthesised placeholder.
 import type { SimEvent } from '../sim'
 
-export type Sfx = 'chop' | 'mine' | 'pickup' | 'drop' | 'place' | 'build' | 'coin' | 'deliver' | 'craft' | 'offer' | 'fanfare' | 'bump' | 'click'
+export type Sfx = 'chop' | 'fell' | 'saw' | 'mine' | 'pickup' | 'drop' | 'place' | 'build' | 'coin' | 'deliver' | 'craft' | 'offer' | 'fanfare' | 'bump' | 'click'
 
-/**
- * Files per slot (one is picked at random for variety). Suggested Kenney picks:
- * chop: Impact Sounds "impactWood_medium_00x.ogg"; mine: "impactMining_00x.ogg";
- * pickup/drop: RPG Audio "cloth1.ogg"/"dropLeather.ogg"; place: Interface Sounds "drop_00x.ogg";
- * build: "confirmation_00x.ogg"; coin: RPG Audio "handleCoins.ogg"; click: Interface "click_00x.ogg";
- * craft: "metalClick.ogg"; offer: Interface "question_00x.ogg"; fanfare: Music Jingles "jingles_NES00.ogg";
- * bump: Interface "error_00x.ogg".
- */
+const series = (pack: string, name: string, from: number, to: number, pad = 3) =>
+  Array.from({ length: to - from + 1 }, (_, i) => `${pack}/${name}${String(from + i).padStart(pad, '0')}.ogg`)
+
+/** Files per slot, as "<pack>/<file>.ogg"; one is picked at random (with slight pitch variation). */
 export const SOUND_FILES: Record<Sfx, string[]> = {
-  chop: [], mine: [], pickup: [], drop: [], place: [], build: [], coin: [], deliver: [], craft: [], offer: [], fanfare: [], bump: [], click: [],
+  chop: series('impact', 'impactWood_medium_', 0, 4),
+  fell: series('impact', 'impactWood_heavy_', 0, 4),
+  // Generated with ElevenLabs (npm run gen-sfx); no Kenney pack has a saw.
+  saw: ['generated/saw_1.mp3', 'generated/saw_2.mp3', 'generated/saw_3.mp3'],
+  mine: series('impact', 'impactMining_', 0, 4),
+  pickup: ['rpg/handleSmallLeather.ogg', 'rpg/handleSmallLeather2.ogg'],
+  drop: series('impact', 'impactSoft_medium_', 0, 4),
+  place: series('interface', 'drop_', 1, 4),
+  build: ['interface/confirmation_001.ogg', 'interface/confirmation_002.ogg'],
+  coin: ['rpg/handleCoins.ogg', 'rpg/handleCoins2.ogg'],
+  deliver: series('impact', 'impactPlank_medium_', 0, 4),
+  craft: ['interface/pluck_001.ogg', 'interface/pluck_002.ogg'],
+  offer: series('interface', 'question_', 1, 4),
+  fanfare: ['jingles/jingles_PIZZI00.ogg'],
+  bump: ['interface/back_001.ogg', 'interface/back_002.ogg'],
+  click: series('interface', 'click_', 1, 3),
 }
+
+/** Slots that play at their natural pitch (melodic jingles sound wrong pitch-shifted). */
+export const FIXED_PITCH: ReadonlySet<Sfx> = new Set(['fanfare'])
 
 /** Placeholder synth recipes: [frequency Hz, end frequency Hz, duration s, waveform, gain]. */
 export const SYNTH: Record<Sfx, [number, number, number, OscillatorType, number]> = {
   chop: [220, 120, 0.09, 'square', 0.18],
+  fell: [160, 70, 0.22, 'triangle', 0.25],
+  saw: [300, 260, 0.3, 'sawtooth', 0.12],
   mine: [520, 300, 0.08, 'triangle', 0.2],
   pickup: [520, 880, 0.08, 'sine', 0.22],
   drop: [400, 220, 0.09, 'sine', 0.2],
@@ -62,11 +77,12 @@ export function cuesFor(events: SimEvent[], localPlayer: string, lx: number, lz:
     switch (e.type) {
       case 'chop': at('chop', e.x, e.z); break
       case 'mine': at('mine', e.x, e.z); break
-      case 'treeFelled': at('drop', e.x, e.z); break
+      case 'treeFelled': at('fell', e.x, e.z); break
       case 'pickup': if (e.playerId === localPlayer) out.push({ sfx: 'pickup', gain: 1 }); break
       case 'drop': at('drop', e.x, e.z); break
       case 'place': at('place', e.x, e.z); break
       case 'deliver': at('deliver', e.x, e.z); break
+      case 'sawmillLoaded': at('saw', e.x, e.z); break
       case 'buildComplete': at('build', e.x, e.z); break
       case 'coins': at('coin', e.x, e.z); break
       case 'crafted': if (e.playerId === localPlayer) out.push({ sfx: 'craft', gain: 1 }); break

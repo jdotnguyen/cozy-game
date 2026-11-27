@@ -82,8 +82,8 @@
 
 ## 13. Audio and credits
 
-- [ ] 13.1 Ask the user to download the chosen Kenney audio packs and choose free-licence music tracks, then extend the import script and credits. Verify: the files are present under `public/assets/audio/` and listed in `CREDITS.md` with their licences. _(Blocked on user: download Kenney audio packs / pick music. Empty slots, optional pack import and credits wiring are in place.)_
-- [ ] 13.2 Implement Howler-based sound effects for chop, pick-up, place, build complete, coin pop and UI clicks, plus looping music, with separate music and effects volume settings saved in settings. Verify: in the browser each action plays its sound and the volume sliders affect only their own bus. _(Implemented and verified with synthesised placeholder sounds (sim events → effects bus; separate music/effects volumes unit-tested). Final check needs the real files from 13.1.)_
+- [x] 13.1 Ask the user to download the chosen Kenney audio packs and choose free-licence music tracks, then extend the import script and credits. Verify: the files are present under `public/assets/audio/` and listed in `CREDITS.md` with their licences. _(Kenney Impact/Interface/RPG/Jingles + 8 Open Lofi tracks (CC0, btahir/open-lofi); a test checks every slot and track file exists.)_
+- [x] 13.2 Implement Howler-based sound effects for chop, pick-up, place, build complete, coin pop and UI clicks, plus looping music, with separate music and effects volume settings saved in settings. Verify: in the browser each action plays its sound and the volume sliders affect only their own bus. _(Implemented and verified with synthesised placeholder sounds (sim events → effects bus; separate music/effects volumes unit-tested). Real files now load and play in the browser (chop, tree-fall, day music). Music is a day/night playlist rather than one loop. User listened and approved the music and sounds.)_
 - [x] 13.3 Add the credits screen. Verify: the title screen's Credits shows Kenney and every music source with its licence.
 
 ## 14. Integration and playtest

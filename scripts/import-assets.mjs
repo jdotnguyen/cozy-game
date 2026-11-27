@@ -120,6 +120,34 @@ function importAudio() {
   return found
 }
 
+/**
+ * Music: a hand-picked handful from Open Lofi (https://github.com/btahir/open-lofi, CC0 1.0), unzipped
+ * to ~/Downloads/openlofi. The full pack is ~530 MB, so only these are copied. Keep this list in
+ * step with src/audio/tracks.ts (a test checks every listed track exists in public/).
+ */
+export const MUSIC = {
+  folder: 'openlofi',
+  files: [
+    'a-taste-of-spring', 'pancakes-in-the-sun', 'hammock-in-the-shade', 'spring-garden-loops', 'porchlight-golden-hour',
+    'fireplace-loop', 'moonlit-moss', 'warm-constellations',
+  ],
+}
+
+function importMusic() {
+  const dir = path.join(srcRoot, MUSIC.folder)
+  if (!fs.existsSync(dir)) {
+    console.log(`import-assets: optional music folder not found (${MUSIC.folder}); the game will play without music`)
+    return false
+  }
+  const dest = path.join(outRoot, 'audio', 'music')
+  const missing = MUSIC.files.filter((f) => !fs.existsSync(path.join(dir, `${f}.mp3`)))
+  if (missing.length) fail(`music folder ${dir} is missing: ${missing.join(', ')}`)
+  fs.rmSync(dest, { recursive: true, force: true })
+  fs.mkdirSync(dest, { recursive: true })
+  for (const f of MUSIC.files) fs.copyFileSync(path.join(dir, `${f}.mp3`), path.join(dest, `${f}.mp3`))
+  return true
+}
+
 function fail(msg) {
   console.error(`import-assets: ${msg}`)
   process.exit(1)
@@ -154,6 +182,7 @@ function main() {
   }
 
   const audio = importAudio()
+  const music = importMusic()
   const credits = [
     '# Credits',
     '',
@@ -162,7 +191,11 @@ function main() {
     ...Object.values(PACKS).map((p) => `- ${p.title}: https://kenney.nl/assets/${p.folder.replace(/^kenney_/, '').replace(/_[\d.]+$/, '')}`),
     '',
     ...(audio.length ? ['Sound effects by Kenney, CC0 1.0:', '', ...audio.map((t) => `- ${t}`), ''] : []),
-    'Music: see src/audio/tracks.ts (each track lists its author and licence).',
+    'Saw sound (audio/sfx/generated/) generated with ElevenLabs (https://elevenlabs.io) via scripts/gen-sfx.mjs.',
+    '',
+    music
+      ? 'Music from Open Lofi by btahir (https://github.com/btahir/open-lofi), CC0 1.0. Track list: src/audio/tracks.ts.'
+      : 'Music: see src/audio/tracks.ts (each track lists its author and licence).',
     '',
     'Kenney asks for nothing, but credit is appreciated. Thank you, Kenney!',
     '',

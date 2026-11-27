@@ -16,14 +16,31 @@ export function useSession(): Session {
  */
 export function useSimSelector<T>(selector: (s: GameState) => T, equal: (a: T, b: T) => boolean = Object.is): T {
   const session = useSession()
-  const cache = useRef<{ value: T } | null>(null)
-  const getSnapshot = () => {
-    const next = selector(session.state())
-    if (cache.current && equal(cache.current.value, next)) return cache.current.value
-    cache.current = { value: next }
-    return next
+  const cache = useRef<SnapshotCache<T>>({})
+  return useSyncExternalStore((cb) => session.sim.subscribe(cb), () => snapshot(cache.current, selector(session.state()), equal))
+}
+
+export interface SnapshotCache<T> {
+  value?: T
+  key?: string
+}
+
+/**
+ * The cached value, or `next` if it changed. With `jsonEqual` the comparison is against a frozen
+ * copy: the sim mutates its state in place, so a selector that returns a live object (a backpack
+ * array) would otherwise be compared with itself and never re-render.
+ */
+export function snapshot<T>(cache: SnapshotCache<T>, next: T, equal: (a: T, b: T) => boolean): T {
+  if (equal === jsonEqual) {
+    const key = JSON.stringify(next) ?? 'undefined'
+    if (cache.key === key) return cache.value as T
+    cache.key = key
+    cache.value = next === undefined ? next : (JSON.parse(key) as T)
+    return cache.value
   }
-  return useSyncExternalStore((cb) => session.sim.subscribe(cb), getSnapshot)
+  if ('value' in cache && equal(cache.value as T, next)) return cache.value as T
+  cache.value = next
+  return next
 }
 
 export function useUi<T>(selector: (ui: UiState) => T): T {

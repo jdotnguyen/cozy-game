@@ -131,6 +131,27 @@ input[type='text'], input:not([type]) {
 .world-label .actions button { padding: 3px 8px; font-size: 12px; }
 .world-label .items { display: flex; flex-wrap: wrap; gap: 4px; max-width: 260px; }
 .bubble { background: white; border-radius: 14px; padding: 4px 10px; font-weight: 800; box-shadow: var(--shadow); white-space: nowrap; transform: translate(-50%, -100%); font-size: 13px; }
+/* Beside the mayor's head (right), so they never cover the hint card above the target. */
+.popups { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 2px; transform: translate(22px, -100%); }
+.popup {
+  font-size: 18px; font-weight: 800; white-space: nowrap; padding: 1px 8px; border-radius: 999px;
+  background: rgba(255, 248, 236, 0.9); box-shadow: 0 2px 8px rgba(61, 49, 40, 0.2); animation: popup 1.6s ease-out forwards;
+}
+.popup.gain { color: #3f8f3a; }
+.popup.loss { color: #a0623a; }
+@keyframes popup { 0% { opacity: 0; transform: translateY(8px) scale(0.85); } 12% { opacity: 1; transform: none; } 70% { opacity: 1; } 100% { opacity: 0; transform: translateY(-22px); } }
+.interact-hint {
+  transform: translate(-50%, -100%); background: rgba(255, 248, 236, 0.95); border-radius: 14px; padding: 8px 14px;
+  box-shadow: var(--shadow); color: var(--ink); white-space: nowrap; font-size: 15px; line-height: 1.45; min-width: 150px;
+}
+.interact-hint .title { font-size: 18px; font-weight: 800; }
+.interact-hint .blurb { font-size: 13px; color: var(--ink-soft); margin-bottom: 2px; }
+.interact-hint .action { font-weight: 700; }
+.interact-hint .status { font-size: 13px; color: var(--ink-soft); margin-top: 2px; }
+.interact-hint kbd {
+  display: inline-block; min-width: 22px; text-align: center; padding: 0 6px; margin-right: 4px; border-radius: 6px;
+  background: white; border: 2px solid var(--line); border-bottom-width: 3px; font: inherit; font-size: 13px; font-weight: 800;
+}
 .overlay { position: absolute; inset: 0; background: rgba(61, 49, 40, 0.35); display: grid; place-items: center; }
 .pause { min-width: 300px; }
 .pause h2 { margin-top: 0; }

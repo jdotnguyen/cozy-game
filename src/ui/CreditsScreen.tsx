@@ -10,7 +10,10 @@ export function CreditsScreen({ onBack }: { onBack: () => void }) {
         <ul>
           <li>
             <a href="https://kenney.nl" target="_blank" rel="noreferrer">Kenney</a> (kenney.nl), CC0 1.0 public domain: City Kit Suburban, City Kit Commercial, Survival Kit, Nature Kit, Mini Characters
-            {', and Kenney audio packs'}
+            {'; Impact Sounds, Interface Sounds, RPG Audio, Music Jingles'}
+          </li>
+          <li>
+            Saw sound generated with <a href="https://elevenlabs.io" target="_blank" rel="noreferrer">ElevenLabs</a>
           </li>
         </ul>
         <h3>Music</h3>
