@@ -126,5 +126,20 @@ Branch: `feat/single-player-slice`. There is one commit per task group. Newest e
   - The pan clamp at the exact bounds, and the glide back.
 - **Note:** on Windows, Vite's file watcher sometimes misses a rapid second write and serves a stale module. If you see "X is not defined" after editing, re-save the file or restart `npm run dev`.
 
+### Group 8: Wood production. Done.
+- 8.1 (`features/trees.ts`):
+  - 3 chops fell a tree into a stump, which drops 3 logs (and a sapling 40% of the time) toward the chopper.
+  - Stumps regrow in 180 s, showing as a sapling from halfway.
+  - Planted saplings mature in 90 s.
+  - E with a sapling selected plants it on free grass in front of you.
+  - Rocks give 1 stone every 2 hits and never run out.
+  - Trees, stumps and saplings are all drawn instanced, and saplings scale up as they grow.
+- 8.2 (`features/production.ts`):
+  - Sawmill: 1 log becomes 2 planks plus 1 sawdust every 3 s, holding up to 99 logs.
+  - Planks wait in the mill, and production pauses only when plank output is full. Sawdust never blocks.
+  - E deposits every log you carry and collects the planks.
+- 8.3: carpentry recipes are bench 3 planks / 4 s, birdhouse 4 / 5 s, fence 2 / 2 s. Crafting is one item at a time, and the result goes to the backpack (dropped as a pile if it is full). E on the bench opens the panel, which is built in group 11.
+- 9 tests.
+
 ## Blockers / for the user
 - **2.3:** review `docs/lineup.png`. To change proportions, edit `PACK_SCALE` and per-model `scale` in `src/assets/manifest.ts`.

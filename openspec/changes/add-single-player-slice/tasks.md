@@ -51,9 +51,9 @@
 
 ## 8. Wood production
 
-- [ ] 8.1 Implement trees: chops to fell, log drops, a sapling drop chance, stumps, regrowth through a sapling stage, and planting saplings on free grass. Render with instanced meshes. Verify: tests cover the fell yield, stump regrowth timing, and a planted sapling maturing faster than a stump.
-- [ ] 8.2 Implement sawmill processing (logs → planks plus sawdust over time), collectable output and the sawdust bin that never blocks. Verify: tests cover the output after processing and continued production when sawdust far exceeds any limit.
-- [ ] 8.3 Implement carpentry crafting of benches, birdhouses and fences, with plank costs, craft time and output to the backpack. Verify: a test shows crafting a birdhouse consumes planks and adds the item after the craft time.
+- [x] 8.1 Implement trees: chops to fell, log drops, a sapling drop chance, stumps, regrowth through a sapling stage, and planting saplings on free grass. Render with instanced meshes. Verify: tests cover the fell yield, stump regrowth timing, and a planted sapling maturing faster than a stump.
+- [x] 8.2 Implement sawmill processing (logs → planks plus sawdust over time), collectable output and the sawdust bin that never blocks. Verify: tests cover the output after processing and continued production when sawdust far exceeds any limit.
+- [x] 8.3 Implement carpentry crafting of benches, birdhouses and fences, with plank costs, craft time and output to the backpack. Verify: a test shows crafting a birdhouse consumes planks and adds the item after the craft time.
 
 ## 9. Economy and request board
 

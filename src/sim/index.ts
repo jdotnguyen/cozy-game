@@ -6,6 +6,7 @@ import './features/items'
 import './features/trees'
 import './features/storage'
 import './features/building'
+import './features/production'
 
 export * from './sim'
 export * from './newgame'
