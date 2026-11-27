@@ -116,8 +116,9 @@ onInteract('blueprint', (s, p, b, ctx) => {
   if (b.constructing >= 0) return
   const needs = remainingNeeds(b)
   if (!Object.keys(needs).some((k) => countItem(p.backpack, k as ItemKind) > 0)) {
-    ctx.emit({ type: 'openPanel', playerId: p.id, targetId: b.id })
-    return
+    // The blueprint's own label already lists what it needs; just say what to fetch.
+    const list = (Object.entries(needs) as [ItemKind, number][]).map(([item, n]) => `${n} ${item}${n === 1 ? '' : 's'}`).join(' and ')
+    return `Still needs ${list}`
   }
   const n = deliverToBlueprint(b, p.backpack)
   startActing(p, 6)

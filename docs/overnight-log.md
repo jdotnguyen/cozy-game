@@ -2,6 +2,28 @@
 
 Branch: `feat/single-player-slice`. There is one commit per task group. Newest entries are at the bottom.
 
+## Morning summary
+
+- **44 of 49 tasks are done.** The other 5 wait on you:
+  - 2.3: review the proportions in `docs/lineup.png`.
+  - 13.1: download the audio packs and choose music.
+  - 13.2: the final audio check, after 13.1.
+  - 14.1: measure frame rate on your laptop.
+  - 14.2: playtest the full slice.
+- **Checks:**
+  - 120 unit and integration tests pass (`npm test`).
+  - `npm run lint` is clean.
+  - `npm run build` succeeds, with only the expected large-chunk warning from three.js.
+- **The whole loop works end to end.** `src/sim/slice.test.ts` plays a fresh town through commands, with no coins and no Notebook rewards: chop → sawmill → stall → sell → cottage → teach a chopper → craft → request board → fulfil a request → buy land. Every Notebook goal completes.
+- **To try it:** `npm run dev`, open http://localhost:5173, click New town, then Start town.
+  - Controls: WASD move, E interact, B build, R rotate, 1–8 pick a slot, X drop, N Notebook, Esc pause.
+  - Right-drag or WASD pans in build mode.
+- **Things worth trying first:**
+  - Chop near a townsperson to see "I can do that!".
+  - Paint a path, then watch a courier use it.
+  - Wait for dusk to see the lamps.
+- **Screenshots:** in `docs/` (lineup, world, offer bubble, HUD by day and by night).
+
 ## Decisions
 
 - **TypeScript 5.9.3**, not 7.x, because typescript-eslint 8.74 supports only TS below 6.1.
@@ -237,6 +259,19 @@ Branch: `feat/single-player-slice`. There is one commit per task group. Newest e
   - **Left unchecked** because the spec calls for Kenney sounds and looping music, which need your files.
 - 13.3: the credits screen shows Kenney (models and sound), music tracks with licences (none yet), and the Go-Go Town inspiration. Checked in the browser.
 - Added a favicon.
+
+### Final pass
+- At a blueprint you have nothing for, E now names what is missing ("Still needs 4 logs") instead of opening an empty panel.
+- Added `src/sim/slice.test.ts`, the end-to-end test of the loop. It doesn't replace your 14.2 playtest; it only proves the unlock chain can't dead-end.
+- **Group 14 is left for you, as agreed:**
+  - 14.1: frame rate on an integrated-GPU laptop. AO can be turned off in the pause menu.
+  - 14.2: the 15–20 minute playtest, with and without the Notebook. Balance numbers are all in `src/sim/tuning.ts`.
+
+**Known limitations:**
+- Instanced trees don't fade when they hide the mayor; only buildings do.
+- "Lit windows" are a warm light at each cottage's door.
+- The bench and birdhouse are assembled from kit pieces.
+- Courier routes are edited from the resident's panel, not drawn on the map.
 
 ## Blockers / for the user
 - **2.3:** review `docs/lineup.png`. To change proportions, edit `PACK_SCALE` and per-model `scale` in `src/assets/manifest.ts`.
