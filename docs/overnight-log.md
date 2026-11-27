@@ -221,5 +221,24 @@ Branch: `feat/single-player-slice`. There is one commit per task group. Newest e
 - **Tests:** 7 (fake-indexeddb), covering round-trip equality, a loaded town simulating identically, list and delete, export → import, rejecting invalid or newer saves, and the version field.
 - **Browser-verified:** reload and continue (coins and backpack restored), export and re-import (two towns), bad import rejected, delete confirmation.
 
+### Group 13: Audio and credits. 13.3 done; 13.1 and 13.2 wait on you.
+- 13.1 (**waiting on you**):
+  - `src/audio/sounds.ts` has empty `SOUND_FILES` slots (chop, mine, pickup, drop, place, build, coin, deliver, craft, offer, fanfare, bump, click), with suggested Kenney file names in a comment.
+  - `npm run import-assets` now also copies the optional Kenney packs into `public/assets/audio/sfx/<pack>/` and adds them to `CREDITS.md`: Impact Sounds (`kenney_impact-sounds`), Interface Sounds (`kenney_interface-sounds`), RPG Audio (`kenney_rpg-audio`) and Music Jingles (`kenney_music-jingles`).
+  - Music goes in `public/assets/audio/music/`, with entries in `src/audio/tracks.ts` (title, author, licence, URL, mood). The credits screen lists them automatically.
+- 13.2 (**built, final check waits on 13.1**):
+  - Howler engine with separate effects and music buses (`src/audio/engine.ts`).
+  - Sim events map to sounds, with distance attenuation and burst collapsing.
+  - UI clicks play a sound.
+  - Music switches between day and night tracks with a crossfade.
+  - The volume sliders in the pause menu are saved.
+  - Until real files exist, each slot plays a short synthesised blip. In the browser, 5 oscillators fired for chopping and picking up.
+  - Unit tests check the mapping and that the two buses are independent.
+  - **Left unchecked** because the spec calls for Kenney sounds and looping music, which need your files.
+- 13.3: the credits screen shows Kenney (models and sound), music tracks with licences (none yet), and the Go-Go Town inspiration. Checked in the browser.
+- Added a favicon.
+
 ## Blockers / for the user
 - **2.3:** review `docs/lineup.png`. To change proportions, edit `PACK_SCALE` and per-model `scale` in `src/assets/manifest.ts`.
+- **13.1:** download the Kenney audio packs (Impact Sounds, Interface Sounds, RPG Audio, Music Jingles) into Downloads, choose music tracks, then run `npm run import-assets`. Fill `SOUND_FILES` in `src/audio/sounds.ts` and `MUSIC_TRACKS` in `src/audio/tracks.ts`.
+- **13.2:** once the files are in, play the game and check each action's sound and that each volume slider only affects its own bus.

@@ -10,6 +10,8 @@ import { GameScene } from '../render/GameScene'
 import { BuildHint, BuildMenu } from './BuildMenu'
 import { BackpackBar, NotebookPanel, Notices, PauseMenu, TopBar } from './Hud'
 import { WorkerTools } from './WorkerTools'
+import { audioStats } from '../audio/engine'
+import { useGameAudio } from '../audio/useGameAudio'
 
 export interface GameViewProps {
   initial: GameState
@@ -44,6 +46,10 @@ export function GameView({ initial, onQuit, onExport, onSession }: GameViewProps
     [session],
   )
   useKeyboard(session, keys)
+  useGameAudio(session)
+  useEffect(() => {
+    if (import.meta.env.DEV) Object.assign(window, { cozyAudio: audioStats })
+  }, [])
   return (
     <SessionContext.Provider value={session}>
       <div className="game" onContextMenu={(e) => e.preventDefault()}>

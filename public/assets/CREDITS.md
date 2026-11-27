@@ -8,4 +8,6 @@
 - Nature Kit: https://kenney.nl/assets/nature-kit
 - Mini Characters: https://kenney.nl/assets/mini-characters
 
+Music: see src/audio/tracks.ts (each track lists its author and licence).
+
 Kenney asks for nothing, but credit is appreciated. Thank you, Kenney!

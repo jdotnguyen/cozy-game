@@ -81,6 +81,45 @@ export const PACKS = {
   },
 }
 
+/**
+ * Optional Kenney audio packs (task 13.1). Copied to public/assets/audio/sfx/<pack>/ when present;
+ * missing packs are skipped with a note (the game falls back to synthesised placeholder sounds).
+ * Reference files in src/audio/sounds.ts SOUND_FILES as "<pack>/<file>.ogg".
+ */
+export const AUDIO_PACKS = {
+  impact: { title: 'Impact Sounds', folder: 'kenney_impact-sounds' },
+  interface: { title: 'Interface Sounds', folder: 'kenney_interface-sounds' },
+  rpg: { title: 'RPG Audio', folder: 'kenney_rpg-audio' },
+  jingles: { title: 'Music Jingles', folder: 'kenney_music-jingles' },
+}
+
+function findOggs(dir) {
+  const out = []
+  for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+    const p = path.join(dir, e.name)
+    if (e.isDirectory()) out.push(...findOggs(p))
+    else if (e.name.toLowerCase().endsWith('.ogg')) out.push(p)
+  }
+  return out
+}
+
+function importAudio() {
+  const found = []
+  for (const [id, pack] of Object.entries(AUDIO_PACKS)) {
+    const dir = path.join(srcRoot, pack.folder)
+    const dest = path.join(outRoot, 'audio', 'sfx', id)
+    if (!fs.existsSync(dir)) {
+      console.log(`import-assets: optional audio pack "${pack.title}" not found (${pack.folder}); using placeholder sounds`)
+      continue
+    }
+    fs.rmSync(dest, { recursive: true, force: true })
+    fs.mkdirSync(dest, { recursive: true })
+    for (const f of findOggs(dir)) fs.copyFileSync(f, path.join(dest, path.basename(f)))
+    found.push(pack.title)
+  }
+  return found
+}
+
 function fail(msg) {
   console.error(`import-assets: ${msg}`)
   process.exit(1)
@@ -114,12 +153,16 @@ function main() {
     fs.copyFileSync(src, dest)
   }
 
+  const audio = importAudio()
   const credits = [
     '# Credits',
     '',
     '3D models by [Kenney](https://www.kenney.nl), licensed CC0 1.0 (public domain):',
     '',
     ...Object.values(PACKS).map((p) => `- ${p.title}: https://kenney.nl/assets/${p.folder.replace(/^kenney_/, '').replace(/_[\d.]+$/, '')}`),
+    '',
+    ...(audio.length ? ['Sound effects by Kenney, CC0 1.0:', '', ...audio.map((t) => `- ${t}`), ''] : []),
+    'Music: see src/audio/tracks.ts (each track lists its author and licence).',
     '',
     'Kenney asks for nothing, but credit is appreciated. Thank you, Kenney!',
     '',
