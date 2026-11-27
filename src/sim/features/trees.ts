@@ -92,13 +92,23 @@ onInteractNothing((s, p, ctx) => {
   demonstrate(s, 'planter', x + 0.5, z + 0.5, ctx)
 })
 
+/** Does any player's or resident's footprint overlap tile (x, z)? */
+export function someoneOnTile(s: GameState, x: number, z: number): boolean {
+  const r = TUNING.playerRadius
+  const overlaps = (px: number, pz: number) => px + r > x && px - r < x + 1 && pz + r > z && pz - r < z + 1
+  for (const p of Object.values(s.players)) if (overlaps(p.x, p.z)) return true
+  for (const e of Object.values(s.entities)) if (e.kind === 'resident' && overlaps(e.x, e.z)) return true
+  return false
+}
+
 // Growth: stumps regrow (showing a sapling stage part-way), planted saplings mature.
 system(30, (s) => {
   for (const e of Object.values(s.entities)) {
     if (e.kind !== 'tree' || e.stage === 'tree') continue
     if (e.grow > 0) e.grow--
     if (e.stage === 'stump' && e.grow <= e.growTotal * (1 - TUNING.stumpSaplingStageAt)) e.stage = 'sapling'
-    if (e.grow <= 0) {
+    // A grown tree blocks its tile, so it waits until nobody is standing on it (or they'd be stuck).
+    if (e.grow <= 0 && !someoneOnTile(s, e.x, e.z)) {
       e.stage = 'tree'
       e.hp = TUNING.chopsPerTree
       e.growTotal = 0

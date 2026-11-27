@@ -2,6 +2,7 @@
 // save files (save-game spec; design.md, Decision 11).
 import { del, get, set } from 'idb-keyval'
 import type { GameState } from '../sim'
+import { dayNumber } from '../sim/time'
 
 export const SAVE_FORMAT_VERSION = 1
 
@@ -77,7 +78,7 @@ export function parseSaveText(text: string): SaveFile {
 function summary(id: string, f: SaveFile): TownSummary {
   return {
     id, townName: f.townName, savedAt: f.savedAt, seed: f.state.settings.seed, size: f.state.settings.size,
-    coins: f.state.coins, day: Math.floor(f.state.tick / (8 * 60 * 20)) + 1,
+    coins: f.state.coins, day: dayNumber(f.state), // same day as the in-game clock
   }
 }
 

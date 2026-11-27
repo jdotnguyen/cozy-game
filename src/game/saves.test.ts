@@ -1,6 +1,7 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it } from 'vitest'
 import { createSim, defaultSettings, newGame, serialize } from '../sim'
+import { dayNumber } from '../sim/time'
 import { deleteTown, exportText, importTown, listTowns, loadTown, parseSaveText, SAVE_FORMAT_VERSION, saveTown, SaveError } from './saves'
 
 function playedState() {
@@ -37,6 +38,14 @@ describe('saves', () => {
     await deleteTown('c')
     expect((await listTowns()).some((t) => t.id === 'c')).toBe(false)
     await expect(loadTown('c')).rejects.toBeInstanceOf(SaveError)
+  })
+
+  it('the town list shows the same day as the in-game clock', async () => {
+    const st = playedState()
+    st.tick = 7000 // 73% through day 1 of the tick count, but past midnight on the clock
+    await saveTown('day', st)
+    expect((await listTowns()).find((t) => t.id === 'day')?.day).toBe(dayNumber(st))
+    expect(dayNumber(st)).toBe(2)
   })
 
   it('export then import creates a new playable town', async () => {

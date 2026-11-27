@@ -9,6 +9,7 @@ import { BUILDINGS, rotatedSize } from '../sim/buildings'
 import { placementProblem } from '../sim/features/building'
 import { buyableAreas, landPrice } from '../sim/features/land'
 import { screenToWorld } from '../sim/features/movement'
+import { inBounds } from '../sim/world'
 import { BuildingVisual, rotToYaw } from './Buildings'
 import { GHOST, GhostGroup } from './Ghost'
 
@@ -103,11 +104,12 @@ export function BuildTools() {
     }
     const t = tileAt(e.point)
     if (!cursor || cursor[0] !== t[0] || cursor[1] !== t[1]) setCursor(t)
-    if (d && d.button === 0 && mode.kind === 'paint') {
+    const onMap = inBounds(session.state(), t[0], t[1]) // off-map tiles would wrap to the next row
+    if (onMap && d && d.button === 0 && mode.kind === 'paint') {
       const i = t[1] * mapW + t[0]
       if (!stroke.includes(i)) setStroke((s) => [...s, i])
     }
-    if (d && d.button === 0 && mode.kind === 'area') addArea(t)
+    if (onMap && d && d.button === 0 && mode.kind === 'area') addArea(t)
   }
 
   const onDown = (e: ThreeEvent<PointerEvent>) => {
@@ -117,8 +119,11 @@ export function BuildTools() {
     if (e.button !== 0) return
     const [tx, tz] = tileAt(e.point)
     const s = session.state()
+    // Off the map: tile indices would wrap to the opposite edge, so do nothing.
+    if (!inBounds(s, tx, tz)) return
     if (mode.kind === 'build' && mode.building) {
-      const [x, z] = originFor(mode.building as BuildingType, mode.rot, e.point.x, e.point.z)
+      // Same input as the preview (the tile centre), so the building lands where the ghost was.
+      const [x, z] = originFor(mode.building as BuildingType, mode.rot, tx + 0.5, tz + 0.5)
       session.send({ type: 'placeBlueprint', building: mode.building as BuildingType, x, z, rot: mode.rot as Rotation })
     } else if (mode.kind === 'move') {
       if (!mode.id) {
@@ -128,7 +133,7 @@ export function BuildTools() {
       } else {
         const b = s.entities[mode.id]
         if (b?.kind === 'building') {
-          const [x, z] = originFor(b.type, mode.rot, e.point.x, e.point.z)
+          const [x, z] = originFor(b.type, mode.rot, tx + 0.5, tz + 0.5)
           session.send({ type: 'moveBuilding', id: b.id, x, z, rot: mode.rot as Rotation })
           setMode(session, { kind: 'move', id: null, rot: 0 })
         }

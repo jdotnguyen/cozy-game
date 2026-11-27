@@ -4,6 +4,7 @@ import { makeBuilding } from '../construct'
 import { countItem } from '../inventory'
 import { exec, makeSim, P, player, rejection, run } from '../testing'
 import { Floor, Terrain, type BlueprintEntity, type BuildingEntity, type GameState, type PileEntity } from '../types'
+import { TUNING } from '../tuning'
 import { tileIndex } from '../world'
 import { placementProblem, remainingNeeds } from './building'
 
@@ -165,9 +166,45 @@ describe('painting floors', () => {
     exec(sim, { type: 'paintFloor', playerId: P, floor: 'none', tiles })
     expect(s.charm).toBe(0)
   })
+  it('painting a path over a flowerbed gives the flowerbed back, like removing it', () => {
+    const sim = makeSim()
+    const s = sim.getState()
+    const p = player(s)
+    p.backpack[0] = { item: 'plank', qty: 5 }
+    p.backpack[1] = { item: 'sapling', qty: 5 }
+    p.backpack[2] = { item: 'stone', qty: 5 }
+    const [x, z] = spot(s)
+    const tiles = [tileIndex(s, x, z + 3)]
+    exec(sim, { type: 'paintFloor', playerId: P, floor: 'flowerbed', tiles })
+    const planks = countItem(p.backpack, 'plank')
+    const saplings = countItem(p.backpack, 'sapling')
+    exec(sim, { type: 'paintFloor', playerId: P, floor: 'path', tiles })
+    expect(s.map.floor[tiles[0]!]).toBe(Floor.Path)
+    expect(countItem(p.backpack, 'plank')).toBe(planks + (TUNING.flowerbedCost.plank ?? 0))
+    expect(countItem(p.backpack, 'sapling')).toBe(saplings + (TUNING.flowerbedCost.sapling ?? 0))
+    expect(s.charm).toBe(0)
+  })
 })
 
 describe('unlocks', () => {
+  it('Notebook coins do not count as the first sale; selling at a stall does', () => {
+    const sim = makeSim()
+    const s = sim.getState()
+    s.notebook.stats['coinsEarned'] = 10 // e.g. claimed "Chop 5 logs"
+    run(sim, 10)
+    expect(s.unlockedBuildings).not.toContain('cottage')
+    s.notebook.stats['sold:plank'] = 4
+    run(sim, 10)
+    expect(s.unlockedBuildings).toContain('cottage')
+  })
+
+  it('"Start with everything unlocked" unlocks every building and job, not just land', () => {
+    const s = makeSim('SANDBOX', { everythingUnlocked: true }).getState()
+    expect([...s.unlockedBuildings].sort()).toEqual(Object.keys(BUILDINGS).sort())
+    expect([...s.unlockedJobs].sort()).toEqual(['chopper', 'courier', 'planter', 'stallKeeper'])
+    expect(s.land.owned.every(Boolean)).toBe(true)
+  })
+
   it('building the first sawmill unlocks the carpentry bench', () => {
     const sim = makeSim()
     const s = sim.getState()

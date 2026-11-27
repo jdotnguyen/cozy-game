@@ -157,6 +157,8 @@ function nearest(s: GameState, r: ResidentEntity, pred: (e: Entity) => boolean):
 }
 
 function assign(s: GameState, r: ResidentEntity, job: Job, ctx: SimContext): void {
+  // A new kind of job starts empty-handed: the old load would be lost or block the new work.
+  if (r.carrying && r.job?.kind !== job.kind) dropCarry(s, r)
   releaseJob(s, r)
   r.job = job
   r.offer = null
@@ -385,12 +387,35 @@ function planPlanter(s: GameState, r: ResidentEntity, job: Job): WorkerTask {
   return walkTo(s, r, approachTiles(s, x, z), act(null, bestTile, 'plant'), "Can't reach the planting spot")
 }
 
+/** Could this destination ever take `item` (as opposed to being full right now)? */
+function canEverAccept(dest: Entity, item: ItemKind): boolean {
+  if (dest.kind === 'blueprint') return (remainingNeeds(dest)[item] ?? 0) > 0
+  if (dest.kind !== 'building') return false
+  switch (dest.type) {
+    case 'sawmill': return item === 'log'
+    case 'marketStall': return priceOf(item) !== null
+    case 'crate':
+    case 'storageShed': return true
+    default: return false
+  }
+}
+
+function takesDeliveries(dest: Entity): boolean {
+  return dest.kind === 'blueprint' || (dest.kind === 'building' && ['sawmill', 'marketStall', 'crate', 'storageShed'].includes(dest.type))
+}
+
 function planCourier(s: GameState, r: ResidentEntity, job: Job): WorkerTask {
   const from = job.from ? s.entities[job.from] : undefined
   const to = job.to ? s.entities[job.to] : undefined
   if (!from || !to) return idle('Set a route: pick up from, deliver to')
+  if (!takesDeliveries(to)) {
+    // e.g. the route ended at a blueprint that is now a finished cottage.
+    if (r.carrying) dropCarry(s, r)
+    return idle('The destination no longer takes deliveries: set a new route')
+  }
+  if (r.carrying && !canEverAccept(to, r.carrying.item)) dropCarry(s, r) // left over from an older route
   if (r.carrying) {
-    if (acceptsAt(s, to, r.carrying.item) <= 0) return idle('Destination is full or does not need this')
+    if (acceptsAt(s, to, r.carrying.item) <= 0) return idle('Destination is full right now')
     return walkTo(s, r, entityApproach(s, to), act(to.id, 0, 'deliver'), "Can't reach the destination")
   }
   const wanted = offeredAt(from).filter(([item]) => acceptsAt(s, to, item) > 0)
@@ -492,12 +517,17 @@ function doAction(s: GameState, r: ResidentEntity, a: Extract<WorkerTask, { t: '
   }
 }
 
-/** Advance along the current path; returns true when the walk is finished. */
-function stepWalk(s: GameState, r: ResidentEntity, w: Extract<WorkerTask, { t: 'walk' }>): boolean {
+/** Advance along the current path: still walking, arrived, or the way is now blocked. */
+function stepWalk(s: GameState, r: ResidentEntity, w: Extract<WorkerTask, { t: 'walk' }>): 'walking' | 'arrived' | 'blocked' {
   if (w.nav !== s.navVersion) {
-    // Walkability changed (something was built or removed): re-plan the route to the same goals.
+    // Walkability changed (something was built, moved or removed): re-route, to the target's
+    // current position if it is an entity (a moved building), otherwise to the same goals.
+    const targetId = w.then.t === 'act' ? w.then.targetId : null
+    const target = targetId ? s.entities[targetId] : undefined
+    if (targetId && !target) return 'blocked'
+    if (target) w.goals = entityApproach(s, target)
     const path = findPath(s, Math.floor(r.x), Math.floor(r.z), w.goals)
-    if (!path) return true
+    if (!path) return 'blocked'
     w.path = path
     w.step = 0
     w.nav = s.navVersion
@@ -523,7 +553,15 @@ function stepWalk(s: GameState, r: ResidentEntity, w: Extract<WorkerTask, { t: '
     }
   }
   r.moving = w.step < w.path.length
-  return w.step >= w.path.length
+  return w.step >= w.path.length ? 'arrived' : 'walking'
+}
+
+/** Workers act only on what is within reach, like the player. */
+function inReach(s: GameState, r: ResidentEntity, a: Extract<WorkerTask, { t: 'act' }>): boolean {
+  const t = a.targetId ? s.entities[a.targetId] : undefined
+  if (a.targetId && !t) return false
+  const d = t ? distanceToEntity(t, r.x, r.z) : Math.hypot((a.tile % s.map.w) + 0.5 - r.x, Math.floor(a.tile / s.map.w) + 0.5 - r.z)
+  return d <= TUNING.interactReach
 }
 
 function faceTarget(s: GameState, r: ResidentEntity, a: Extract<WorkerTask, { t: 'act' }>): void {
@@ -537,10 +575,17 @@ export function tickResident(s: GameState, r: ResidentEntity, ctx: SimContext): 
   if (r.acting > 0) r.acting--
   const t = r.task
   switch (t.t) {
-    case 'walk':
-      if (stepWalk(s, r, t)) r.task = t.then.t === 'act' ? t.then : t.then.t === 'idle' && !t.then.reason ? plan(s, r) : t.then
+    case 'walk': {
+      const step = stepWalk(s, r, t)
+      if (step === 'blocked') r.task = plan(s, r)
+      else if (step === 'arrived') r.task = t.then.t === 'act' ? t.then : t.then.t === 'idle' && !t.then.reason ? plan(s, r) : t.then
       return
+    }
     case 'act':
+      if (!inReach(s, r, t)) {
+        r.task = plan(s, r) // the target moved, or the walk ended short of it
+        return
+      }
       faceTarget(s, r, t)
       r.acting = 2
       if (--t.ticks > 0) return

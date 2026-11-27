@@ -4,7 +4,7 @@ import { countItem } from '../inventory'
 import { exec, makeSim, P, player, rejection, run } from '../testing'
 import { TUNING } from '../tuning'
 import type { BuildingEntity, GameState, ResidentEntity, TreeEntity } from '../types'
-import { addEntity, newId } from '../world'
+import { addEntity, distanceToEntity, newId } from '../world'
 import { DAILY_ACTION_CAP, residents, spawnResident } from './workers'
 
 const ctx = { emit: () => {} }
@@ -17,6 +17,7 @@ function blankSim() {
   s.map.occupant.fill('')
   s.map.terrain.fill(0)
   s.map.floor.fill(0)
+  s.unlockedJobs = [] // land is all owned, but jobs still have to be taught
   const p = player(s)
   p.x = 30.5
   p.z = 30.5
@@ -238,4 +239,67 @@ describe('quirks', () => {
     expect(napper).toBeGreaterThan(0)
     expect(napper * 2).toBeLessThanOrEqual(DAILY_ACTION_CAP + 1)
   }, 60_000)
+})
+
+describe('jobs and routes stay sound when things change', () => {
+  it('a new kind of job starts empty-handed: the old load is put down, not lost', () => {
+    const { sim, s } = blankSim()
+    const r = resident(s)
+    s.unlockedJobs.push('chopper', 'planter')
+    exec(sim, { type: 'assignJob', playerId: P, residentId: r.id, job: 'chopper' })
+    r.carrying = { item: 'log', qty: 12 }
+    exec(sim, { type: 'assignJob', playerId: P, residentId: r.id, job: 'planter' })
+    expect(r.carrying).toBeNull()
+    const logs = Object.values(s.entities).filter((e) => e.kind === 'pile' && e.item === 'log')
+    expect(logs.reduce((n, e) => n + (e.kind === 'pile' ? e.qty : 0), 0)).toBe(12)
+  })
+
+  it('a courier whose destination no longer takes deliveries puts its load down and says why', () => {
+    const { sim, s } = blankSim()
+    const r = resident(s)
+    s.unlockedJobs.push('courier')
+    const mill = makeBuilding(s, 'sawmill', 30, 26)
+    const cottage = makeBuilding(s, 'cottage', 36, 26) // e.g. the route's blueprint just finished
+    exec(sim, { type: 'assignJob', playerId: P, residentId: r.id, job: 'courier' })
+    r.job!.from = mill.id
+    r.job!.to = cottage.id
+    r.carrying = { item: 'plank', qty: 4 }
+    r.task = { t: 'idle', reason: '', wait: 1 }
+    run(sim, 3)
+    expect(r.carrying).toBeNull()
+    expect(r.task.t === 'idle' && r.task.reason).toMatch(/no longer takes deliveries/)
+    expect(Object.values(s.entities).some((e) => e.kind === 'pile' && e.item === 'plank' && e.qty === 4)).toBe(true)
+  })
+
+  it('a worker never acts on something out of reach', () => {
+    const { sim, s } = blankSim()
+    const r = resident(s)
+    const far = tree(s, 50, 50)
+    r.job = { kind: 'chopper', area: [], from: null, to: null, stallId: null }
+    r.task = { t: 'act', targetId: far.id, tile: 0, ticks: 1, action: 'chop' }
+    run(sim, 1)
+    expect(far.hp).toBe(TUNING.chopsPerTree)
+  })
+
+  it('a courier follows a building that is moved while it walks there, and delivers in reach', () => {
+    const { sim, s } = blankSim()
+    const r = resident(s, 20.5, 30.5)
+    s.unlockedJobs.push('courier')
+    const mill = makeBuilding(s, 'sawmill', 22, 26)
+    const crate = makeBuilding(s, 'crate', 36, 30)
+    mill.planksOut = 6
+    exec(sim, { type: 'assignJob', playerId: P, residentId: r.id, job: 'courier' })
+    exec(sim, { type: 'setCourierRoute', playerId: P, residentId: r.id, from: mill.id, to: crate.id })
+    let moved = false
+    for (let i = 0; i < 20 * 60 && countItem(crate.storage, 'plank') === 0; i++) {
+      run(sim, 1)
+      if (!moved && r.carrying && r.task.t === 'walk') {
+        expect(rejection(exec(sim, { type: 'moveBuilding', playerId: P, id: crate.id, x: 24, z: 36, rot: 0 }))).toBeUndefined()
+        moved = true
+      }
+    }
+    expect(moved).toBe(true)
+    expect(countItem(crate.storage, 'plank')).toBe(6)
+    expect(distanceToEntity(crate, r.x, r.z)).toBeLessThanOrEqual(TUNING.interactReach)
+  })
 })

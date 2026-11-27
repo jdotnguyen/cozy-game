@@ -232,6 +232,14 @@ function isFloorFriendly(e: Entity | undefined): boolean {
   return !e
 }
 
+/** Give a floor tile's materials back to the player (any overflow drops at their feet). */
+function refundFloor(s: GameState, p: Player, kind: 'path' | 'flowerbed'): void {
+  for (const [item, n] of Object.entries(floorCost(kind)) as [ItemKind, number][]) {
+    const added = addItem(p.backpack, item, n)
+    if (added < n) dropPile(s, p.x, p.z, item, n - added)
+  }
+}
+
 on('paintFloor', (s, cmd, ctx, p) => {
   const tiles = [...new Set(cmd.tiles)].filter((i) => Number.isInteger(i) && i >= 0 && i < s.map.terrain.length)
   if (tiles.length === 0) return 'Nothing to paint'
@@ -241,10 +249,7 @@ on('paintFloor', (s, cmd, ctx, p) => {
       const f = s.map.floor[i]
       if (f === Floor.None || !isOwned(s, ...tileXZ(s, i))) continue
       const kind = f === Floor.Path ? 'path' : 'flowerbed'
-      for (const [item, n] of Object.entries(floorCost(kind)) as [ItemKind, number][]) {
-        const added = addItem(p.backpack, item, n)
-        if (added < n) dropPile(s, p.x, p.z, item, n - added)
-      }
+      refundFloor(s, p, kind)
       if (kind === 'flowerbed') s.charm -= TUNING.flowerbedCharm
       s.map.floor[i] = Floor.None
       removed++
@@ -265,7 +270,12 @@ on('paintFloor', (s, cmd, ctx, p) => {
   }
   for (const [item, n] of Object.entries(cost) as [ItemKind, number][]) removeItem(p.backpack, item, n * todo.length)
   for (const i of todo) {
-    if (s.map.floor[i] === Floor.Flowerbed) s.charm -= TUNING.flowerbedCharm
+    // Painting over the other floor gives its materials back, like the Remove brush.
+    if (s.map.floor[i] === Floor.Path) refundFloor(s, p, 'path')
+    if (s.map.floor[i] === Floor.Flowerbed) {
+      refundFloor(s, p, 'flowerbed')
+      s.charm -= TUNING.flowerbedCharm
+    }
     s.map.floor[i] = target
     if (target === Floor.Flowerbed) s.charm += TUNING.flowerbedCharm
   }
@@ -280,7 +290,8 @@ on('paintFloor', (s, cmd, ctx, p) => {
 
 const UNLOCK_CHECKS: Record<string, (s: GameState) => boolean> = {
   firstSawmill: (s) => (s.notebook.stats['built:sawmill'] ?? 0) > 0,
-  firstSale: (s) => (s.notebook.stats['coinsEarned'] ?? 0) > 0,
+  // A real sale (stall or keeper), not just any coins: Notebook and request rewards don't count.
+  firstSale: (s) => Object.entries(s.notebook.stats).some(([k, v]) => k.startsWith('sold:') && v > 0),
   firstCottage: (s) => (s.notebook.stats['built:cottage'] ?? 0) > 0,
   carpentry: (s) => (s.notebook.stats['built:carpentryBench'] ?? 0) > 0,
 }

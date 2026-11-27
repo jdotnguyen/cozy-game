@@ -3,7 +3,7 @@ import { BUILDINGS } from './buildings'
 import { emptySlots } from './inventory'
 import { createRng, hashString } from './rng'
 import { TUNING } from './tuning'
-import type { BuildingType, GameState, Player, PlayerId, WorldSettings } from './types'
+import type { BuildingType, GameState, JobKind, Player, PlayerId, WorldSettings } from './types'
 import { generateWorld } from './worldgen'
 
 export const LOCAL_PLAYER: PlayerId = 'p1'
@@ -42,8 +42,9 @@ export function newGame(settings: WorldSettings): GameState {
     entities: {},
     coins: 0,
     charm: 0,
-    unlockedJobs: [],
-    unlockedBuildings: (Object.keys(BUILDINGS) as BuildingType[]).filter((b) => BUILDINGS[b].unlock === 'start'),
+    // "Start with everything unlocked": all land (claimStartingLand), every building and every job.
+    unlockedJobs: settings.everythingUnlocked ? (['chopper', 'planter', 'courier', 'stallKeeper'] satisfies JobKind[]) : [],
+    unlockedBuildings: (Object.keys(BUILDINGS) as BuildingType[]).filter((b) => settings.everythingUnlocked || BUILDINGS[b].unlock === 'start'),
     notebook: { completed: {}, claimed: {}, stats: {} },
     nextRequestId: 1,
     residentsArrived: 0,

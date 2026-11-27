@@ -43,6 +43,28 @@ describe('forestry', () => {
     expect(t.hp).toBe(TUNING.chopsPerTree)
   })
 
+  it('a tree waits to finish growing while the mayor stands on it, so they never get stuck', () => {
+    const sim = makeSim()
+    const s = sim.getState()
+    const p = player(s)
+    const t = tree(s, Math.floor(p.x), Math.floor(p.z)) // right under the mayor
+    t.stage = 'sapling'
+    t.grow = 1
+    t.growTotal = 100
+    run(sim, 20)
+    expect(t.stage).toBe('sapling')
+    // The mayor can still walk off it...
+    const before = p.x
+    exec(sim, { type: 'setMoveInput', playerId: P, x: 1, y: 0 })
+    run(sim, 10)
+    expect(p.x).not.toBe(before)
+    exec(sim, { type: 'setMoveInput', playerId: P, x: 0, y: 0 })
+    // ...and once clear, it grows.
+    p.x = t.x + 3.5
+    run(sim, 2)
+    expect(t.stage).toBe('tree')
+  })
+
   it('a planted sapling becomes choppable sooner than a stump regrows', () => {
     const sim = makeSim()
     const s = sim.getState()
