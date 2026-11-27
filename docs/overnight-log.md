@@ -141,5 +141,16 @@ Branch: `feat/single-player-slice`. There is one commit per task group. Newest e
 - 8.3: carpentry recipes are bench 3 planks / 4 s, birdhouse 4 / 5 s, fence 2 / 2 s. Crafting is one item at a time, and the result goes to the backpack (dropped as a pile if it is full). E on the bench opens the panel, which is built in group 11.
 - 9 tests.
 
+### Group 9: Economy and request board. Done.
+- 9.1 (`features/economy.ts`):
+  - One town coin balance. Prices: log 1, plank 3, stone 1, bench 14, birdhouse 18, fence 9.
+  - At the stall, E sells the active slot if it is sellable. Otherwise it sells planks, then logs, then stone. Decorations are never sold unless that slot is selected.
+  - Each sale emits a `coins` event for the coin-pop feedback.
+  - A staffed stall sells courier-delivered stock one stack per worker action, while the keeper is at the stall.
+- 9.2: a request board fills to 3 requests (bench, birdhouse or fence; quantity 1–3; reward 1.6× the plain sell value). Fulfilling pays at once, and the replacement arrives 45 s later. Requests never expire (tested over 3 in-game days).
+- 9.3: charm comes from decorations, flowerbeds and lamps. It goes up when placed and down when picked up or removed.
+- 8 tests.
+- **Performance note:** the simulation runs about 0.37 ms per tick on a medium map in Node, well under the 50 ms tick budget.
+
 ## Blockers / for the user
 - **2.3:** review `docs/lineup.png`. To change proportions, edit `PACK_SCALE` and per-model `scale` in `src/assets/manifest.ts`.

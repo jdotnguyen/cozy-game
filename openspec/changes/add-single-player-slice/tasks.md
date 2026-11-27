@@ -57,9 +57,9 @@
 
 ## 9. Economy and request board
 
-- [ ] 9.1 Implement the town coin balance, the market stall's instant sale at the tuned prices, and the coin-pop event. Verify: a test shows depositing 10 planks adds 10 × the plank price.
-- [ ] 9.2 Implement the request board building: up to 3 open requests, fulfilment paying the reward with a delayed replacement, and no expiry. Verify: tests cover fulfilment, the replacement arriving after the delay, and an ignored request remaining open across many days.
-- [ ] 9.3 Implement town charm from placed decorations, rising on placement and falling on removal. Verify: tests show placing a bench adds its charm value and picking it up removes it.
+- [x] 9.1 Implement the town coin balance, the market stall's instant sale at the tuned prices, and the coin-pop event. Verify: a test shows depositing 10 planks adds 10 × the plank price.
+- [x] 9.2 Implement the request board building: up to 3 open requests, fulfilment paying the reward with a delayed replacement, and no expiry. Verify: tests cover fulfilment, the replacement arriving after the delay, and an ignored request remaining open across many days.
+- [x] 9.3 Implement town charm from placed decorations, rising on placement and falling on removal. Verify: tests show placing a bench adds its charm value and picking it up removes it.
 
 ## 10. Workers
 

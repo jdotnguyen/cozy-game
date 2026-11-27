@@ -1,0 +1,116 @@
+// Coins, the market stall and the request board (economy and request-board specs).
+import { on } from '../commands'
+import { demonstrate, stat } from '../hooks'
+import { countItem, removeItem } from '../inventory'
+import { nextInt, pick } from '../rng'
+import type { SimContext } from '../sim'
+import { system } from '../systems'
+import { ITEMS, TUNING } from '../tuning'
+import type { BuildingEntity, GameState, ItemKind, Player, Request } from '../types'
+import { distanceToEntity } from '../world'
+import { onInteractBuilding, startActing } from './interact'
+import { PANEL_REACH } from './storage'
+
+export function priceOf(item: ItemKind): number | null {
+  return ITEMS[item].price
+}
+
+/** Pay coins into the town's single balance. */
+export function earn(s: GameState, amount: number, x: number, z: number, ctx: SimContext): void {
+  if (amount <= 0) return
+  s.coins += amount
+  stat(s, 'coinsEarned', amount)
+  ctx.emit({ type: 'coins', amount, x, z })
+}
+
+/** Sell `qty` of `item` at a stall instantly. */
+export function sellAt(s: GameState, stall: BuildingEntity, item: ItemKind, qty: number, ctx: SimContext): number {
+  const price = priceOf(item)
+  if (price === null || qty <= 0) return 0
+  const coins = price * qty
+  earn(s, coins, stall.x + stall.w / 2, stall.z + stall.d / 2, ctx)
+  stat(s, `sold:${item}`, qty)
+  return coins
+}
+
+/** What E sells: the active slot if sellable, otherwise the first raw/processed good (never decorations by accident). */
+function itemToSell(p: Player): ItemKind | null {
+  const active = p.backpack[p.activeSlot]
+  if (active && priceOf(active.item) !== null) return active.item
+  for (const item of ['plank', 'log', 'stone'] as ItemKind[]) if (countItem(p.backpack, item) > 0) return item
+  return null
+}
+
+onInteractBuilding('marketStall', (s, p, b, ctx) => {
+  const item = itemToSell(p)
+  if (!item) return 'Nothing to sell: bring logs, planks or crafted goods'
+  const qty = countItem(p.backpack, item)
+  removeItem(p.backpack, item, qty)
+  sellAt(s, b, item, qty, ctx)
+  if (p.carried === item) p.carried = p.backpack.find(Boolean)?.item ?? null
+  startActing(p, 6)
+  demonstrate(s, 'stallKeeper', b.x + b.w / 2, b.z + b.d / 2)
+})
+
+/** A staffed stall sells the stock couriers bring, one stack per action. */
+system(55, (s, ctx) => {
+  if (s.tick % TUNING.workerActionTicks !== 0) return
+  for (const e of Object.values(s.entities)) {
+    if (e.kind !== 'building' || e.type !== 'marketStall' || !e.keeperId) continue
+    const keeper = s.entities[e.keeperId]
+    if (!keeper || keeper.kind !== 'resident' || keeper.job?.kind !== 'stallKeeper') continue
+    if (distanceToEntity(e, keeper.x, keeper.z) > 1.6) continue // keeper must be at the stall
+    const i = e.storage.findIndex((st) => st && priceOf(st.item) !== null)
+    const st = i >= 0 ? e.storage[i] : null
+    if (!st) continue
+    e.storage[i] = null
+    sellAt(s, e, st.item, st.qty, ctx)
+    keeper.actionsToday++
+  }
+})
+
+// ---------------------------------------------------------------------------------------------
+// Request board
+
+const REQUEST_ITEMS = ['bench', 'birdhouse', 'fence'] as const
+
+export function makeRequest(s: GameState): Request {
+  const item = pick(s.rng, REQUEST_ITEMS)
+  const qty = nextInt(s.rng, 1, 3)
+  const reward = Math.ceil((priceOf(item) ?? 0) * qty * TUNING.requestRewardMultiplier)
+  return { id: s.nextRequestId++, item, qty, reward }
+}
+
+// Boards fill up to 3 requests; each fulfilled request is replaced after a delay. Requests never expire.
+system(60, (s) => {
+  for (const e of Object.values(s.entities)) {
+    if (e.kind !== 'building' || e.type !== 'requestBoard') continue
+    if (e.requests.length >= TUNING.maxRequests) continue
+    if (e.requestRefill > 0) {
+      e.requestRefill--
+      continue
+    }
+    // A new board fills straight away; after a fulfilment the refill timer delays the replacement.
+    e.requests.push(makeRequest(s))
+  }
+})
+
+onInteractBuilding('requestBoard', (_s, p, b, ctx) => {
+  ctx.emit({ type: 'openPanel', playerId: p.id, targetId: b.id })
+})
+
+on('fulfilRequest', (s, cmd, ctx, p) => {
+  const b = s.entities[cmd.boardId]
+  if (!b || b.kind !== 'building' || b.type !== 'requestBoard') return 'That is not a request board'
+  if (distanceToEntity(b, p.x, p.z) > PANEL_REACH) return 'Too far away'
+  const r = b.requests.find((q) => q.id === cmd.requestId)
+  if (!r) return 'That request is already done'
+  const have = countItem(p.backpack, r.item)
+  if (have < r.qty) return `Needs ${r.qty} ${ITEMS[r.item].name.toLowerCase()}${r.qty > 1 ? 's' : ''} (you have ${have})`
+  removeItem(p.backpack, r.item, r.qty)
+  b.requests = b.requests.filter((q) => q.id !== r.id)
+  b.requestRefill = TUNING.requestRefillTicks
+  earn(s, r.reward, b.x + 0.5, b.z + 0.5, ctx)
+  stat(s, 'requestsFulfilled')
+  ctx.emit({ type: 'requestFulfilled', reward: r.reward })
+})
