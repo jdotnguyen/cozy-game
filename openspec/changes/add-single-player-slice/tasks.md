@@ -16,10 +16,10 @@
 
 ## 3. Simulation core
 
-- [ ] 3.1 Implement the seeded random generator (state stored in game state), the state types (entity maps, tile grid, players keyed by id) and `createSim`/`submit`/`tick`/`getState`/`subscribe` with a 20 Hz fixed tick. Verify: Vitest runs the simulation headlessly in Node.
-- [ ] 3.2 Implement command validation with rejection reasons. Verify: a test shows that an invalid command leaves state byte-identical and returns a reason.
-- [ ] 3.3 Add a replay determinism test: same seed plus the same command log, run twice, gives identical serialised state. Also test that frame rate does not change outcomes: tick count, not frame count, drives timers. Verify: both tests pass.
-- [ ] 3.4 Create `src/sim/tuning.ts` with every balance number. Verify: relationship tests pass (planks earn more per log than raw logs, decorations earn more than their planks, saplings grow faster than stumps regrow).
+- [x] 3.1 Implement the seeded random generator (state stored in game state), the state types (entity maps, tile grid, players keyed by id) and `createSim`/`submit`/`tick`/`getState`/`subscribe` with a 20 Hz fixed tick. Verify: Vitest runs the simulation headlessly in Node.
+- [x] 3.2 Implement command validation with rejection reasons. Verify: a test shows that an invalid command leaves state byte-identical and returns a reason.
+- [x] 3.3 Add a replay determinism test: same seed plus the same command log, run twice, gives identical serialised state. Also test that frame rate does not change outcomes: tick count, not frame count, drives timers. Verify: both tests pass.
+- [x] 3.4 Create `src/sim/tuning.ts` with every balance number. Verify: relationship tests pass (planks earn more per log than raw logs, decorations earn more than their planks, saplings grow faster than stumps regrow).
 
 ## 4. World generation and land
 

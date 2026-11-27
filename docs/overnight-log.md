@@ -26,5 +26,26 @@ Branch: `feat/single-player-slice`. There is one commit per task group. Newest e
 - 2.5: composites for the sawmill, carpentry bench, market stall and storage shed, plus the crate, request board, bench, birdhouse, fence, lamp (with a point light) and flowerbed.
 - **Decision:** with no bench or birdhouse model available, the bench is a small log and the birdhouse is a box on a pole with a mini roof.
 
+### Group 3: Simulation core. Done.
+- `src/sim/` modules:
+  - `rng.ts`: sfc32, with its state kept in the game state.
+  - `types.ts`: the full state, command and event model for the whole slice.
+  - `sim.ts`: `createSim` with submit, tick, getState, subscribe and drainEvents.
+  - `runner.ts`: the fixed-tick accumulator.
+  - `commands.ts` / `systems.ts`: registries that features add to.
+  - `newgame.ts`, `world.ts`, `inventory.ts`, `buildings.ts`, `tuning.ts`.
+- **Command handlers** validate first and return a rejection reason without changing anything. The rejection reaches the UI as a `rejected` event.
+- **Tests:**
+  - The simulation runs headless in Node.
+  - Commands apply on the next tick.
+  - Rejections leave the state byte-identical.
+  - A replay gives byte-identical state.
+  - 30 and 144 fps give the same state at the same tick.
+  - Tuning relationships hold.
+- **Decisions:**
+  - Rotation is stored as 0..3 quarter turns.
+  - Building and blueprint positions are the minimum-corner tile of the rotated footprint.
+  - Player positions are floats, in tile units.
+
 ## Blockers / for the user
 - **2.3:** review `docs/lineup.png`. To change proportions, edit `PACK_SCALE` and per-model `scale` in `src/assets/manifest.ts`.
