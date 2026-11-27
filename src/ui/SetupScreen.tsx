@@ -1,0 +1,104 @@
+import { useMemo, useState } from 'react'
+import { PLAYER_CHARACTERS } from '../assets/manifest'
+import { defaultSettings, newGame, type MapSize, type WorldSettings } from '../sim'
+import { CHARACTER_LABELS } from './characters'
+import { MapPreview } from './MapPreview'
+import { normalizeSeed, randomSeed } from './seeds'
+
+const SIZES: { id: MapSize; label: string }[] = [
+  { id: 'small', label: 'Small' },
+  { id: 'medium', label: 'Medium' },
+  { id: 'large', label: 'Large' },
+]
+
+export function SetupScreen({ onStart, onBack }: { onStart: (settings: WorldSettings) => void; onBack: () => void }) {
+  const [settings, setSettings] = useState<WorldSettings>(() => defaultSettings(randomSeed()))
+  const [seedText, setSeedText] = useState(settings.seed)
+  const preview = useMemo(() => newGame(settings), [settings])
+  const set = (patch: Partial<WorldSettings>) => setSettings((s) => ({ ...s, ...patch }))
+
+  const applySeed = () => {
+    const seed = normalizeSeed(seedText)
+    if (seed) {
+      setSeedText(seed)
+      set({ seed })
+    }
+  }
+
+  return (
+    <div className="screen setup">
+      <div className="card setup-card">
+        <h1>New town</h1>
+        <div className="setup-grid">
+          <div className="setup-left">
+            <MapPreview state={preview} />
+            <div className="row">
+              <label className="field">
+                <span>Seed</span>
+                <input
+                  aria-label="Seed"
+                  value={seedText}
+                  onChange={(e) => setSeedText(e.target.value)}
+                  onBlur={applySeed}
+                  onKeyDown={(e) => e.key === 'Enter' && applySeed()}
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => {
+                  const seed = randomSeed()
+                  setSeedText(seed)
+                  set({ seed })
+                }}
+              >
+                🎲 Randomize
+              </button>
+            </div>
+          </div>
+          <div className="setup-right">
+            <label className="field">
+              <span>Town name</span>
+              <input aria-label="Town name" value={settings.townName} maxLength={28} onChange={(e) => set({ townName: e.target.value })} />
+            </label>
+            <fieldset className="field">
+              <legend>Map size</legend>
+              <div className="segmented">
+                {SIZES.map((sz) => (
+                  <button key={sz.id} type="button" className={settings.size === sz.id ? 'on' : ''} aria-pressed={settings.size === sz.id} onClick={() => set({ size: sz.id })}>
+                    {sz.label}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <fieldset className="field">
+              <legend>Your mayor</legend>
+              <div className="chips">
+                {PLAYER_CHARACTERS.map((c) => (
+                  <button key={c} type="button" className={settings.playerCharacter === c ? 'on' : ''} aria-pressed={settings.playerCharacter === c} onClick={() => set({ playerCharacter: c })}>
+                    {CHARACTER_LABELS[c]}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <label className="check">
+              <input type="checkbox" checked={settings.everythingUnlocked} onChange={(e) => set({ everythingUnlocked: e.target.checked })} />
+              Start with everything unlocked
+            </label>
+            <label className="check">
+              <input type="checkbox" checked={settings.notebookHidden} onChange={(e) => set({ notebookHidden: e.target.checked })} />
+              Hide the Mayor's Notebook at start
+            </label>
+          </div>
+        </div>
+        <div className="row end">
+          <button type="button" className="ghost" onClick={onBack}>
+            Back
+          </button>
+          <button type="button" className="primary" onClick={() => onStart({ ...settings, townName: settings.townName.trim() || 'Cozy Town' })}>
+            Start town
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}

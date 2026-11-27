@@ -23,10 +23,10 @@
 
 ## 4. World generation and land
 
-- [ ] 4.1 Implement seeded map generation: value-noise water, forest and rock fields, a river walk, the forced spawn clearing and the guaranteed tree ring. Sizes are small 64², medium 96² and large 128². Verify: tests show that the same seed gives an identical map, every map has water, forests and rocks, and spawn is clear with at least the minimum number of reachable trees, across 200 random seeds.
-- [ ] 4.2 Implement land areas (16×16 tiles), the 2×2 starting claim, the buy-adjacent-area command with prices, and the everything-unlocked setting. Verify: tests cover a successful purchase, a refusal for lack of coins, a refusal for a non-adjacent area, and sandbox ownership.
-- [ ] 4.3 Build the title screen and new-town setup screen: size picker (medium default), 2D canvas preview, Randomize, editable seed, character picker, Notebook-hidden and everything-unlocked options. Verify: in the browser, Randomize changes both the seed and the preview, and typing a seed reproduces its preview.
-- [ ] 4.4 Render the generated ground mesh with blended tile colours, the water plane with a shoreline band, and the owned-land boundary outline. Verify: a new medium town shows lakes or rivers, meadows and the boundary in the browser.
+- [x] 4.1 Implement seeded map generation: value-noise water, forest and rock fields, a river walk, the forced spawn clearing and the guaranteed tree ring. Sizes are small 64², medium 96² and large 128². Verify: tests show that the same seed gives an identical map, every map has water, forests and rocks, and spawn is clear with at least the minimum number of reachable trees, across 200 random seeds.
+- [x] 4.2 Implement land areas (16×16 tiles), the 2×2 starting claim, the buy-adjacent-area command with prices, and the everything-unlocked setting. Verify: tests cover a successful purchase, a refusal for lack of coins, a refusal for a non-adjacent area, and sandbox ownership.
+- [x] 4.3 Build the title screen and new-town setup screen: size picker (medium default), 2D canvas preview, Randomize, editable seed, character picker, Notebook-hidden and everything-unlocked options. Verify: in the browser, Randomize changes both the seed and the preview, and typing a seed reproduces its preview.
+- [x] 4.4 Render the generated ground mesh with blended tile colours, the water plane with a shoreline band, and the owned-land boundary outline. Verify: a new medium town shows lakes or rivers, meadows and the boundary in the browser.
 
 ## 5. Player, camera and input
 

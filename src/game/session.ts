@@ -1,0 +1,88 @@
+// A running game: the sim, its fixed-tick runner, and UI-only state (build mode, panels).
+// UI-only state never affects the simulation; it only decides which commands to send.
+import { createSim, LOCAL_PLAYER, type Command, type GameState, type Sim, type SimEvent } from '../sim'
+import { createRunner, type Runner } from '../sim/runner'
+
+export type ToolMode =
+  | { kind: 'play' }
+  | { kind: 'build'; building: string | null; rot: 0 | 1 | 2 | 3 }
+  | { kind: 'move'; id: string | null; rot: 0 | 1 | 2 | 3 }
+  | { kind: 'paint'; floor: 'path' | 'flowerbed' | 'none' }
+  | { kind: 'area'; residentId: string }
+  | { kind: 'route'; residentId: string; from: string | null }
+  | { kind: 'land' }
+
+export interface UiState {
+  mode: ToolMode
+  /** Entity whose in-world panel is open. */
+  panel: string | null
+  paused: boolean
+  notebookOpen: boolean
+  notices: { id: number; text: string; at: number }[]
+}
+
+export interface Session {
+  sim: Sim
+  runner: Runner
+  playerId: string
+  /** Interpolation alpha between the previous and current tick, updated each frame. */
+  alpha: number
+  ui: UiState
+  send(cmd: Omit<Command, 'playerId'> & { playerId?: string }): void
+  setUi(patch: Partial<UiState>): void
+  subscribeUi(fn: () => void): () => void
+  /** Events from the sim, fanned out to audio/effects/notices each frame. */
+  onEvents(fn: (events: SimEvent[]) => void): () => void
+  pumpEvents(): void
+  state(): GameState
+}
+
+export function createSession(state: GameState): Session {
+  const sim = createSim(state)
+  const runner = createRunner(sim)
+  const uiListeners = new Set<() => void>()
+  const eventListeners = new Set<(e: SimEvent[]) => void>()
+  let noticeId = 1
+
+  const session: Session = {
+    sim,
+    runner,
+    playerId: LOCAL_PLAYER,
+    alpha: 0,
+    ui: { mode: { kind: 'play' }, panel: null, paused: false, notebookOpen: !state.settings.notebookHidden, notices: [] },
+    send(cmd) {
+      sim.submit({ ...cmd, playerId: cmd.playerId ?? LOCAL_PLAYER } as Command)
+    },
+    setUi(patch) {
+      session.ui = { ...session.ui, ...patch }
+      if ('paused' in patch) runner.paused = !!patch.paused
+      for (const l of uiListeners) l()
+    },
+    subscribeUi(fn) {
+      uiListeners.add(fn)
+      return () => uiListeners.delete(fn)
+    },
+    onEvents(fn) {
+      eventListeners.add(fn)
+      return () => eventListeners.delete(fn)
+    },
+    pumpEvents() {
+      const events = sim.drainEvents()
+      if (!events.length) return
+      const notices = events.flatMap((e) => {
+        if (e.type === 'rejected' && e.playerId === LOCAL_PLAYER) return [e.reason]
+        if (e.type === 'notice' && (e.playerId === null || e.playerId === LOCAL_PLAYER)) return [e.text]
+        return []
+      })
+      if (notices.length) {
+        const now = performance.now()
+        session.setUi({ notices: [...session.ui.notices, ...notices.map((text) => ({ id: noticeId++, text, at: now }))].slice(-4) })
+      }
+      for (const l of eventListeners) l(events)
+    },
+    state() {
+      return sim.getState()
+    },
+  }
+  return session
+}

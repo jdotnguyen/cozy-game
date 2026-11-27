@@ -47,5 +47,23 @@ Branch: `feat/single-player-slice`. There is one commit per task group. Newest e
   - Building and blueprint positions are the minimum-corner tile of the rotated footprint.
   - Player positions are floats, in tile units.
 
+### Group 4: World generation and land. Done.
+- 4.1: `worldgen.ts` uses seeded value noise (`noise.ts`) to make lakes, one river, sand shores, meadows, forest clusters and rock outcrops.
+  - Spawn is at the map centre, with a radius-7 clearing.
+  - Trees are topped up until at least 24 can be reached on foot (checked with a search outward from spawn).
+  - The river always passes beside the clearing.
+  - A 200-seed test across all three sizes passes.
+- 4.2: `features/land.ts`.
+  - The price is 40 + 30 × purchases so far.
+  - Buying requires bordering owned land.
+  - Refusals show the price and shortfall.
+  - The sandbox option owns everything.
+- 4.3: title and setup screens (checked in the browser):
+  - Randomize changes the seed and the preview.
+  - Retyping a seed reproduces its preview exactly.
+  - Character picker, town name, sandbox and hidden-Notebook options.
+- 4.4: the ground is one vertex-coloured mesh that dips under a transparent water plane to make soft shores. The owned-land boundary is a dashed outline, and unowned land is slightly darker. Trees, rocks and the cosmetic flowers, tufts and lilies are drawn instanced. Wide view: `docs/world-medium.png`.
+- **Decision:** flowers and grass tufts are cosmetic, scattered from a hash of the seed and kept out of the simulation.
+
 ## Blockers / for the user
 - **2.3:** review `docs/lineup.png`. To change proportions, edit `PACK_SCALE` and per-model `scale` in `src/assets/manifest.ts`.
