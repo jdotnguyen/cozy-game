@@ -33,6 +33,12 @@ export function useKeyboard(session: Session, h: KeyHandlers): void {
       }
       x = Math.max(-1, Math.min(1, x))
       y = Math.max(-1, Math.min(1, y))
+      if (session.ui.mode.kind !== 'play') {
+        // In build mode WASD pans the camera instead of walking.
+        session.view.panInput = { x, y }
+        x = 0
+        y = 0
+      }
       if (x !== lastX || y !== lastY) {
         lastX = x
         lastY = y

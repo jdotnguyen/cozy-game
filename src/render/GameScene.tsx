@@ -2,8 +2,11 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { useSession } from '../game/hooks'
+import { Blueprints } from './Blueprints'
+import { BuildTools } from './BuildTools'
 import { Buildings, fadeStats } from './Buildings'
 import { Players } from './Character'
+import { Floors } from './Floors'
 import { Ground, OwnedBoundary } from './Ground'
 import { InteractHighlight } from './Highlight'
 import { IsoCamera } from './IsoCamera'
@@ -88,8 +91,11 @@ export function GameScene() {
         <OwnedBoundary />
         <TreesAndRocks />
         <Scatter />
+        <Floors />
         <Piles />
         <Buildings />
+        <Blueprints />
+        <BuildTools />
         <Players />
         <InteractHighlight />
       </Suspense>

@@ -43,11 +43,11 @@
 
 ## 7. Building
 
-- [ ] 7.1 Implement build mode (B), the build menu with costs and locked items, a grid-snapped preview with validity tint, and R to rotate. Verify: a simulation test shows that placing on unowned land, water or an occupied tile is rejected, and in the browser the preview tints invalid and rotates with R.
-- [ ] 7.2 Implement blueprints: see-through rendering, a remaining-materials label, partial deliveries, the completion animation, and cancel-refund as item piles. Verify: tests cover a partial delivery count, completion making the building work, and a cancel refunding exactly what was delivered.
-- [ ] 7.3 Implement the move tool, which keeps the building's contents and rotation and costs nothing. Verify: a test shows a moved crate keeps 50 logs at its new location.
-- [ ] 7.4 Implement painting and removing path and flowerbed tiles with per-tile cost and refund. Verify: a test shows a 6-tile drag deducts 6 tiles' cost and removal refunds it, and paths render as instanced tiles in the browser.
-- [ ] 7.5 Implement build-mode camera panning, clamped to owned land plus a margin, and the glide back on exit. Verify: in the browser, panning stops at the boundary and exiting build mode recentres on the player.
+- [x] 7.1 Implement build mode (B), the build menu with costs and locked items, a grid-snapped preview with validity tint, and R to rotate. Verify: a simulation test shows that placing on unowned land, water or an occupied tile is rejected, and in the browser the preview tints invalid and rotates with R.
+- [x] 7.2 Implement blueprints: see-through rendering, a remaining-materials label, partial deliveries, the completion animation, and cancel-refund as item piles. Verify: tests cover a partial delivery count, completion making the building work, and a cancel refunding exactly what was delivered.
+- [x] 7.3 Implement the move tool, which keeps the building's contents and rotation and costs nothing. Verify: a test shows a moved crate keeps 50 logs at its new location.
+- [x] 7.4 Implement painting and removing path and flowerbed tiles with per-tile cost and refund. Verify: a test shows a 6-tile drag deducts 6 tiles' cost and removal refunds it, and paths render as instanced tiles in the browser.
+- [x] 7.5 Implement build-mode camera panning, clamped to owned land plus a margin, and the glide back on exit. Verify: in the browser, panning stops at the boundary and exiting build mode recentres on the player.
 
 ## 8. Wood production
 

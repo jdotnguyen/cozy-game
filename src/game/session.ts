@@ -34,6 +34,8 @@ export interface ViewState {
   viewHeight: number
   /** Build-mode pan focus; null = follow the player. */
   pan: { x: number; z: number } | null
+  /** Screen-space pan input from WASD while in build mode. */
+  panInput: { x: number; y: number }
 }
 
 export interface Session {
@@ -64,7 +66,7 @@ export function createSession(state: GameState): Session {
     sim,
     runner,
     playerId: LOCAL_PLAYER,
-    view: { avatar: null, target: { x: state.map.spawnX + 0.5, z: state.map.spawnZ + 0.5 }, viewHeight: 14, pan: null },
+    view: { avatar: null, target: { x: state.map.spawnX + 0.5, z: state.map.spawnZ + 0.5 }, viewHeight: 14, pan: null, panInput: { x: 0, y: 0 } },
     alpha: 0,
     ui: { mode: { kind: 'play' }, panel: null, paused: false, notebookOpen: !state.settings.notebookHidden, notices: [] },
     send(cmd) {

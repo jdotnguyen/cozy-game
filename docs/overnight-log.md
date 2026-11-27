@@ -97,5 +97,34 @@ Branch: `feat/single-player-slice`. There is one commit per task group. Newest e
 - `construct.ts:makeBuilding` creates finished buildings for blueprints, decorations and tests.
 - 11 tests.
 
+### Group 7: Building. Done.
+- **Simulation** (`features/building.ts`):
+  - `placementProblem` is shared by the preview tint and the command, so the preview and the command always agree. It checks for unowned land, water, occupied tiles and characters in the footprint.
+  - **Blueprints:** a blueprint keeps its id when it becomes a building. E delivers everything still needed from the backpack, and partial deliveries are tracked. Cancelling refunds exactly what was delivered, as piles.
+  - Construction starts automatically once all materials are in.
+  - **Move tool:** free, and keeps contents and rotation.
+  - **Decorations** (bench, birdhouse, fence) are placed straight from the backpack and add charm. The Remove brush picks them back up.
+  - **Paths and flowerbeds:** painting is all-or-nothing on cost, and removing refunds the cost.
+  - Unlocks:
+    - The carpentry bench and lamp unlock after the first sawmill.
+    - The cottage unlocks after the first sale.
+    - The storage shed unlocks after the first cottage.
+    - The request board and decorations unlock after the carpentry bench.
+  - 11 tests.
+- **UI:**
+  - B opens the build menu (costs shown, locked items marked) and tools: Move, Paint path, Paint flowerbed, Remove, Buy land.
+  - The ghost preview follows the mouse, tints green or red, and shows the reason when invalid.
+  - R rotates.
+  - Blueprints render as see-through blue with a label listing remaining materials and a Cancel button, then rise during construction.
+  - Paths and flowerbeds are instanced.
+  - In build mode, WASD or right-drag pans, clamped to owned land plus 4 tiles. Leaving glides back to the player.
+  - **Buy land** shows a "Buy land · N coins" button over each area you can buy.
+- **Browser-verified:**
+  - Placing and rotating a sawmill, and the invalid tint with its reason.
+  - Painting a 7-tile path (7 stone spent).
+  - Delivering, construction, then the finished sawmill.
+  - The pan clamp at the exact bounds, and the glide back.
+- **Note:** on Windows, Vite's file watcher sometimes misses a rapid second write and serves a stale module. If you see "X is not defined" after editing, re-save the file or restart `npm run dev`.
+
 ## Blockers / for the user
 - **2.3:** review `docs/lineup.png`. To change proportions, edit `PACK_SCALE` and per-model `scale` in `src/assets/manifest.ts`.

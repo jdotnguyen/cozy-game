@@ -1,0 +1,297 @@
+// Build mode in the sim: blueprints built from delivered materials, decorations placed from the
+// backpack, cancel refunds, the move tool, painting paths and flowerbeds, and build-menu unlocks
+// (building spec).
+import { BUILDINGS, rotatedSize } from '../buildings'
+import { on } from '../commands'
+import { buildingEntity, makeBuilding } from '../construct'
+import { demonstrate, stat } from '../hooks'
+import { addItem, countItem, removeItem, spaceFor } from '../inventory'
+import { nextInt } from '../rng'
+import type { SimContext } from '../sim'
+import { system } from '../systems'
+import { TUNING } from '../tuning'
+import {
+  Floor, Terrain,
+  type BlueprintEntity, type BuildingEntity, type BuildingType, type Entity, type GameState, type ItemKind, type Player, type Rotation,
+} from '../types'
+import { addEntity, inBounds, isOwned, newId, tileIndex, tileXZ } from '../world'
+import { onInteract, startActing } from './interact'
+import { dropPile } from './items'
+
+const isRot = (r: number): r is Rotation => r === 0 || r === 1 || r === 2 || r === 3
+
+/**
+ * Whether a building of `type` fits at (x, z) with rotation `rot`. Returns a reason, or null if
+ * valid. `ignoreId` lets the move tool ignore the building being moved. Shared by the build preview.
+ */
+export function placementProblem(s: GameState, type: BuildingType, x: number, z: number, rot: number, ignoreId?: string): string | null {
+  if (!BUILDINGS[type]) return 'Unknown building'
+  if (!isRot(rot)) return 'Invalid rotation'
+  const [w, d] = rotatedSize(type, rot)
+  for (let dz = 0; dz < d; dz++) {
+    for (let dx = 0; dx < w; dx++) {
+      const tx = x + dx
+      const tz = z + dz
+      if (!inBounds(s, tx, tz)) return 'Off the map'
+      if (!isOwned(s, tx, tz)) return 'You can only build on land you own'
+      const i = tileIndex(s, tx, tz)
+      if (s.map.terrain[i] === Terrain.Water) return 'Cannot build on water'
+      const occ = s.map.occupant[i]
+      if (occ && occ !== ignoreId) return 'Something is in the way'
+    }
+  }
+  // Don't trap characters inside the footprint.
+  const inside = (px: number, pz: number) => px > x - 0.2 && px < x + w + 0.2 && pz > z - 0.2 && pz < z + d + 0.2
+  for (const p of Object.values(s.players)) if (inside(p.x, p.z)) return 'Someone is standing there'
+  for (const e of Object.values(s.entities)) if (e.kind === 'resident' && inside(e.x, e.z)) return 'Someone is standing there'
+  return null
+}
+
+/** Move item piles out from under a new footprint so nothing is lost. */
+function shovePiles(s: GameState, x: number, z: number, w: number, d: number): void {
+  for (const e of Object.values(s.entities)) {
+    if (e.kind !== 'pile') continue
+    if (e.x >= x && e.x < x + w && e.z >= z && e.z < z + d) {
+      e.x = x + w + 0.4
+      e.z = z + d / 2
+    }
+  }
+}
+
+export function isUnlocked(s: GameState, type: BuildingType): boolean {
+  return s.unlockedBuildings.includes(type)
+}
+
+on('placeBlueprint', (s, cmd, ctx, p) => {
+  const def = BUILDINGS[cmd.building]
+  if (!def) return 'Unknown building'
+  if (!isUnlocked(s, cmd.building)) return `${def.name} is not unlocked yet`
+  const problem = placementProblem(s, cmd.building, cmd.x, cmd.z, cmd.rot)
+  if (problem) return problem
+  if (def.decoration && countItem(p.backpack, def.decoration) === 0) return `Craft a ${def.name.toLowerCase()} at the carpentry bench first`
+  const [w, d] = rotatedSize(cmd.building, cmd.rot)
+  shovePiles(s, cmd.x, cmd.z, w, d)
+  if (def.decoration) {
+    // Crafted decorations are placed straight from the backpack.
+    removeItem(p.backpack, def.decoration, 1)
+    makeBuilding(s, cmd.building, cmd.x, cmd.z, cmd.rot)
+    s.charm += def.charm ?? 0
+    stat(s, `placed:${cmd.building}`)
+    ctx.emit({ type: 'place', x: cmd.x + w / 2, z: cmd.z + d / 2 })
+    return
+  }
+  const variant = cmd.building === 'cottage' ? nextInt(s.rng, 0, 4) : 0
+  addEntity<BlueprintEntity>(s, {
+    id: newId(s), kind: 'blueprint', type: cmd.building, x: cmd.x, z: cmd.z, rot: cmd.rot, w, d, variant,
+    needed: { ...def.cost }, delivered: {}, constructing: -1,
+  })
+  stat(s, 'blueprintsPlaced')
+  ctx.emit({ type: 'place', x: cmd.x + w / 2, z: cmd.z + d / 2 })
+})
+
+export function remainingNeeds(b: BlueprintEntity): Partial<Record<ItemKind, number>> {
+  const out: Partial<Record<ItemKind, number>> = {}
+  for (const [item, need] of Object.entries(b.needed) as [ItemKind, number][]) {
+    const left = need - (b.delivered[item] ?? 0)
+    if (left > 0) out[item] = left
+  }
+  return out
+}
+
+/** Deliver whatever the blueprint still needs from a slot list. Returns the number of items delivered. */
+export function deliverToBlueprint(b: BlueprintEntity, from: { item: ItemKind; qty: number }[] | Player['backpack']): number {
+  let total = 0
+  for (const [item, left] of Object.entries(remainingNeeds(b)) as [ItemKind, number][]) {
+    const have = countItem(from as Player['backpack'], item)
+    const n = Math.min(have, left)
+    if (n <= 0) continue
+    removeItem(from as Player['backpack'], item, n)
+    b.delivered[item] = (b.delivered[item] ?? 0) + n
+    total += n
+  }
+  return total
+}
+
+onInteract('blueprint', (s, p, b, ctx) => {
+  if (b.constructing >= 0) return
+  const needs = remainingNeeds(b)
+  if (!Object.keys(needs).some((k) => countItem(p.backpack, k as ItemKind) > 0)) {
+    ctx.emit({ type: 'openPanel', playerId: p.id, targetId: b.id })
+    return
+  }
+  const n = deliverToBlueprint(b, p.backpack)
+  startActing(p, 6)
+  stat(s, 'delivered', n)
+  ctx.emit({ type: 'deliver', x: b.x + b.w / 2, z: b.z + b.d / 2 })
+  demonstrate(s, 'courier', b.x + b.w / 2, b.z + b.d / 2)
+  if (p.carried && countItem(p.backpack, p.carried) === 0) p.carried = p.backpack.find(Boolean)?.item ?? null
+})
+
+on('cancelBlueprint', (s, cmd, ctx) => {
+  const b = s.entities[cmd.id]
+  if (!b || b.kind !== 'blueprint') return 'No such blueprint'
+  if (b.constructing >= 0) return 'Already being built'
+  const cx = b.x + b.w / 2
+  const cz = b.z + b.d / 2
+  // remove first so the refund piles are not shoved
+  delete s.entities[b.id]
+  for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) s.map.occupant[tileIndex(s, b.x + dx, b.z + dz)] = ''
+  s.navVersion++
+  let k = 0
+  for (const [item, qty] of Object.entries(b.delivered) as [ItemKind, number][]) {
+    if (qty > 0) dropPile(s, cx + (k++ % 2) * 0.4 - 0.2, cz, item, qty)
+  }
+  ctx.emit({ type: 'drop', x: cx, z: cz })
+})
+
+// Construction: once everything is delivered, a short build animation, then the building works.
+system(40, (s, ctx) => {
+  for (const e of Object.values(s.entities)) {
+    if (e.kind !== 'blueprint') continue
+    if (e.constructing < 0) {
+      if (Object.keys(remainingNeeds(e)).length === 0) e.constructing = BUILDINGS[e.type].buildTicks
+      continue
+    }
+    if (e.constructing > 0) {
+      e.constructing--
+      continue
+    }
+    completeBlueprint(s, e, ctx)
+  }
+})
+
+export function completeBlueprint(s: GameState, b: BlueprintEntity, ctx: SimContext): BuildingEntity {
+  // Replace the blueprint with the finished building, keeping its id so references
+  // (courier routes, panels) survive completion. The footprint is unchanged.
+  const building = buildingEntity(b.id, b.type, b.x, b.z, b.rot, b.variant)
+  s.entities[b.id] = building
+  s.navVersion++
+  s.charm += BUILDINGS[b.type].charm ?? 0
+  stat(s, `built:${b.type}`)
+  ctx.emit({ type: 'buildComplete', id: b.id, x: b.x + b.w / 2, z: b.z + b.d / 2 })
+  return building
+}
+
+on('moveBuilding', (s, cmd, ctx) => {
+  const b = s.entities[cmd.id]
+  if (!b || b.kind !== 'building') return 'Only finished buildings can be moved'
+  const problem = placementProblem(s, b.type, cmd.x, cmd.z, cmd.rot, b.id)
+  if (problem) return problem
+  for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) s.map.occupant[tileIndex(s, b.x + dx, b.z + dz)] = ''
+  const [w, d] = rotatedSize(b.type, cmd.rot)
+  shovePiles(s, cmd.x, cmd.z, w, d)
+  b.x = cmd.x
+  b.z = cmd.z
+  b.rot = cmd.rot
+  b.w = w
+  b.d = d
+  for (let dz = 0; dz < d; dz++) for (let dx = 0; dx < w; dx++) s.map.occupant[tileIndex(s, b.x + dx, b.z + dz)] = b.id
+  s.navVersion++
+  ctx.emit({ type: 'place', x: b.x + w / 2, z: b.z + d / 2 })
+})
+
+on('pickUpBuilding', (s, cmd, ctx, p) => {
+  const b = s.entities[cmd.id]
+  if (!b || b.kind !== 'building') return 'Nothing to pick up'
+  const deco = BUILDINGS[b.type].decoration
+  if (!deco) return 'Use the move tool for buildings'
+  if (spaceFor(p.backpack, deco) === 0) return 'Backpack full'
+  addItem(p.backpack, deco, 1)
+  removeBuildingEntity(s, b)
+  s.charm -= BUILDINGS[b.type].charm ?? 0
+  ctx.emit({ type: 'pickup', playerId: p.id, item: deco, qty: 1 })
+})
+
+function removeBuildingEntity(s: GameState, b: BuildingEntity): void {
+  for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) {
+    const i = tileIndex(s, b.x + dx, b.z + dz)
+    if (s.map.occupant[i] === b.id) s.map.occupant[i] = ''
+  }
+  delete s.entities[b.id]
+  s.navVersion++
+}
+
+// ---------------------------------------------------------------------------------------------
+// Painting paths and flowerbeds.
+
+function floorCost(kind: 'path' | 'flowerbed'): Partial<Record<ItemKind, number>> {
+  return kind === 'path' ? TUNING.pathCost : TUNING.flowerbedCost
+}
+
+function paintable(s: GameState, i: number): boolean {
+  const [x, z] = tileXZ(s, i)
+  if (!inBounds(s, x, z) || !isOwned(s, x, z)) return false
+  if (s.map.terrain[i] === Terrain.Water) return false
+  const occ = s.map.occupant[i]
+  return !occ || isFloorFriendly(s.entities[occ])
+}
+
+/** Stumps and saplings can sit next to paths but not on them; nothing may share a tile with a floor. */
+function isFloorFriendly(e: Entity | undefined): boolean {
+  return !e
+}
+
+on('paintFloor', (s, cmd, ctx, p) => {
+  const tiles = [...new Set(cmd.tiles)].filter((i) => Number.isInteger(i) && i >= 0 && i < s.map.terrain.length)
+  if (tiles.length === 0) return 'Nothing to paint'
+  if (cmd.floor === 'none') {
+    let removed = 0
+    for (const i of tiles) {
+      const f = s.map.floor[i]
+      if (f === Floor.None || !isOwned(s, ...tileXZ(s, i))) continue
+      const kind = f === Floor.Path ? 'path' : 'flowerbed'
+      for (const [item, n] of Object.entries(floorCost(kind)) as [ItemKind, number][]) {
+        const added = addItem(p.backpack, item, n)
+        if (added < n) dropPile(s, p.x, p.z, item, n - added)
+      }
+      if (kind === 'flowerbed') s.charm -= TUNING.flowerbedCharm
+      s.map.floor[i] = Floor.None
+      removed++
+    }
+    if (!removed) return 'Nothing to remove there'
+    s.navVersion++
+    return
+  }
+  const target = cmd.floor === 'path' ? Floor.Path : Floor.Flowerbed
+  const todo = tiles.filter((i) => s.map.floor[i] !== target && paintable(s, i))
+  if (todo.length === 0) return 'Nothing to paint there'
+  // Check the whole cost up front: all or nothing.
+  const cost = floorCost(cmd.floor)
+  for (const [item, n] of Object.entries(cost) as [ItemKind, number][]) {
+    const need = n * todo.length
+    const have = countItem(p.backpack, item)
+    if (have < need) return `Not enough ${item}: need ${need}, you have ${have}`
+  }
+  for (const [item, n] of Object.entries(cost) as [ItemKind, number][]) removeItem(p.backpack, item, n * todo.length)
+  for (const i of todo) {
+    if (s.map.floor[i] === Floor.Flowerbed) s.charm -= TUNING.flowerbedCharm
+    s.map.floor[i] = target
+    if (target === Floor.Flowerbed) s.charm += TUNING.flowerbedCharm
+  }
+  stat(s, cmd.floor === 'path' ? 'pathTiles' : 'flowerbeds', todo.length)
+  s.navVersion++
+  const [x, z] = tileXZ(s, todo[0] as number)
+  ctx.emit({ type: 'place', x: x + 0.5, z: z + 0.5 })
+})
+
+// ---------------------------------------------------------------------------------------------
+// Build-menu unlocks.
+
+const UNLOCK_CHECKS: Record<string, (s: GameState) => boolean> = {
+  firstSawmill: (s) => (s.notebook.stats['built:sawmill'] ?? 0) > 0,
+  firstSale: (s) => (s.notebook.stats['coinsEarned'] ?? 0) > 0,
+  firstCottage: (s) => (s.notebook.stats['built:cottage'] ?? 0) > 0,
+  carpentry: (s) => (s.notebook.stats['built:carpentryBench'] ?? 0) > 0,
+}
+
+system(90, (s, ctx) => {
+  if (s.tick % 10 !== 0) return
+  for (const type of Object.keys(BUILDINGS) as BuildingType[]) {
+    if (s.unlockedBuildings.includes(type)) continue
+    const check = UNLOCK_CHECKS[BUILDINGS[type].unlock]
+    if (check?.(s)) {
+      s.unlockedBuildings.push(type)
+      ctx.emit({ type: 'notice', playerId: null, text: `New in the build menu: ${BUILDINGS[type].name}` })
+    }
+  }
+})
