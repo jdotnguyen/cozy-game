@@ -2,9 +2,9 @@
 
 ## 1. Project scaffold
 
-- [ ] 1.1 Scaffold Vite + React 19 + TypeScript (strict) at the repo root. Pin `three@0.186`, `@react-three/fiber@9.8`, `@react-three/drei@10.7`, `@react-three/postprocessing`, `idb-keyval`, `howler` and `vitest`. Verify: `npm run dev` serves a blank R3F canvas and `npm test` runs.
-- [ ] 1.2 Add an ESLint rule that bans `Math.random`, and imports of `react`, `three` and `@react-three/*`, inside `src/sim/**`. Verify: `npm run lint` fails on a deliberate violation and passes once it is removed.
-- [ ] 1.3 Add `.gitignore` entries for `node_modules` and build output, and a README section with the run, test and lint commands. Verify: following the README on a fresh clone starts the dev server.
+- [x] 1.1 Scaffold Vite + React 19 + TypeScript (strict) at the repo root. Pin `three@0.186`, `@react-three/fiber@9.8`, `@react-three/drei@10.7`, `@react-three/postprocessing`, `idb-keyval`, `howler` and `vitest`. Verify: `npm run dev` serves a blank R3F canvas and `npm test` runs.
+- [x] 1.2 Add an ESLint rule that bans `Math.random`, and imports of `react`, `three` and `@react-three/*`, inside `src/sim/**`. Verify: `npm run lint` fails on a deliberate violation and passes once it is removed.
+- [x] 1.3 Add `.gitignore` entries for `node_modules` and build output, and a README section with the run, test and lint commands. Verify: following the README on a fresh clone starts the dev server.
 
 ## 2. Asset import and normalisation
 
