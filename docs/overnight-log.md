@@ -65,5 +65,26 @@ Branch: `feat/single-player-slice`. There is one commit per task group. Newest e
 - 4.4: the ground is one vertex-coloured mesh that dips under a transparent water plane to make soft shores. The owned-land boundary is a dashed outline, and unowned land is slightly darker. Trees, rocks and the cosmetic flowers, tufts and lilies are drawn instanced. Wide view: `docs/world-medium.png`.
 - **Decision:** flowers and grass tufts are cosmetic, scattered from a hash of the seed and kept out of the simulation.
 
+### Group 5: Player, camera and input. Done.
+- 5.1: screen-relative movement. Tests show W moves toward world (−1, −1), movement stops at the shore, paths are faster, and diagonals are normalised.
+- 5.2: `AnimatedCharacter` interpolates between ticks.
+  - Clips used: idle, walk, interact-right, sit and emote-yes.
+  - Carrying plays the walk or idle legs with the arms from `holding-both`, built by splitting clip tracks, and shows the item in front.
+  - Checked in the browser by chopping, picking up and walking with a log.
+- 5.3: the orthographic isometric follow camera centres on the interpolated avatar. Wheel zoom is clamped to 7–30 (checked in the browser). The sun's shadow box follows the view and is resized with zoom.
+- 5.4:
+  - `findInteractTarget` (nearest within reach, preferring what is ahead) feeds both the pulsing highlight ring and the `interact` command.
+  - E repeats while held.
+  - E with nothing in reach does nothing.
+  - 6 tests.
+- 5.5: buildings fade while a ray from the player's feet, middle or head toward the camera passes through their bounds. They switch to cloned transparent materials and back.
+  - In the browser: clone count 0 → 1 while behind a cottage → 0 after leaving.
+  - Screenshot: `.playwright-mcp/fade-behind.png`, not committed.
+- **Decisions:**
+  - The sun shines from the camera's left (`Lighting.tsx`) so shadows fall beside objects, not behind them.
+  - Only buildings fade. Instanced trees don't, because fading single instances would need a custom shader; the highlight ring and the mayor stay visible in forests at normal zoom.
+  - Item piles render with the item models.
+  - Tree and rock interactions (chop, mine), pick-up, dropping and planting were built here because E needed something to act on. Groups 6 and 8 add their tests.
+
 ## Blockers / for the user
 - **2.3:** review `docs/lineup.png`. To change proportions, edit `PACK_SCALE` and per-model `scale` in `src/assets/manifest.ts`.

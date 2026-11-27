@@ -21,14 +21,30 @@ export interface UiState {
   notices: { id: number; text: string; at: number }[]
 }
 
+/** A command without the player id (the session fills in the local player). */
+export type LocalCommand = Command extends infer C ? (C extends { playerId: string } ? Omit<C, 'playerId'> & { playerId?: string } : never) : never
+
+/** Render-side view state shared between the scene, camera and UI (never saved). */
+export interface ViewState {
+  /** Interpolated local avatar position this frame. */
+  avatar: { x: number; z: number } | null
+  /** Where the camera is centred this frame. */
+  target: { x: number; z: number }
+  /** Current zoom (world units visible vertically). */
+  viewHeight: number
+  /** Build-mode pan focus; null = follow the player. */
+  pan: { x: number; z: number } | null
+}
+
 export interface Session {
   sim: Sim
   runner: Runner
   playerId: string
+  view: ViewState
   /** Interpolation alpha between the previous and current tick, updated each frame. */
   alpha: number
   ui: UiState
-  send(cmd: Omit<Command, 'playerId'> & { playerId?: string }): void
+  send(cmd: LocalCommand): void
   setUi(patch: Partial<UiState>): void
   subscribeUi(fn: () => void): () => void
   /** Events from the sim, fanned out to audio/effects/notices each frame. */
@@ -48,6 +64,7 @@ export function createSession(state: GameState): Session {
     sim,
     runner,
     playerId: LOCAL_PLAYER,
+    view: { avatar: null, target: { x: state.map.spawnX + 0.5, z: state.map.spawnZ + 0.5 }, viewHeight: 14, pan: null },
     alpha: 0,
     ui: { mode: { kind: 'play' }, panel: null, paused: false, notebookOpen: !state.settings.notebookHidden, notices: [] },
     send(cmd) {

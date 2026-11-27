@@ -64,7 +64,7 @@ export function LineupScene() {
   const target = useRef(new THREE.Vector3(Number(params.get('x') ?? 4.5), 0, Number(params.get('z') ?? 5)))
   const viewHeight = useRef(Number(params.get('vh') ?? 13))
   return (
-    <Canvas shadows dpr={[1, 2]}>
+    <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 2]}>
       <color attach="background" args={['#bfe3f2']} />
       <IsoCamera target={target} viewHeight={viewHeight} />
       <hemisphereLight args={['#fff6e5', '#7ca86b', 1.4]} />

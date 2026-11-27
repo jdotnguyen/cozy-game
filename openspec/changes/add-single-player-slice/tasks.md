@@ -30,11 +30,11 @@
 
 ## 5. Player, camera and input
 
-- [ ] 5.1 Implement the `setMoveInput` command (screen-relative WASD mapped through the fixed 45° yaw), collision with water and solid objects, and the faster speed on paths. Verify: simulation tests show W moves toward world (−1, 0, −1), movement stops at the shore, and speed is higher on a path tile.
-- [ ] 5.2 Render the chosen Mini Character with interpolation between ticks and idle, walk, interact and holding animations. Verify: in the browser the character walks with the correct animation and carries a visible item while the backpack is not empty.
-- [ ] 5.3 Implement the orthographic isometric follow camera with mouse-wheel zoom limits and a shadow box that follows the view. Verify: in the browser the camera stays centred while walking, and zoom stops at both limits.
-- [ ] 5.4 Implement nearest-interactable highlighting and E interaction dispatch. Verify: a simulation test checks nearest-target selection, and in the browser the highlight appears before pressing E.
-- [ ] 5.5 Implement fading of buildings that hide the player (screen-space overlap plus depth test, swapping to a cloned transparent material). Verify: in the browser, walking behind a house fades it and leaving restores it, with no leftover transparent materials (check that renderer material counts return to baseline).
+- [x] 5.1 Implement the `setMoveInput` command (screen-relative WASD mapped through the fixed 45° yaw), collision with water and solid objects, and the faster speed on paths. Verify: simulation tests show W moves toward world (−1, 0, −1), movement stops at the shore, and speed is higher on a path tile.
+- [x] 5.2 Render the chosen Mini Character with interpolation between ticks and idle, walk, interact and holding animations. Verify: in the browser the character walks with the correct animation and carries a visible item while the backpack is not empty.
+- [x] 5.3 Implement the orthographic isometric follow camera with mouse-wheel zoom limits and a shadow box that follows the view. Verify: in the browser the camera stays centred while walking, and zoom stops at both limits.
+- [x] 5.4 Implement nearest-interactable highlighting and E interaction dispatch. Verify: a simulation test checks nearest-target selection, and in the browser the highlight appears before pressing E.
+- [x] 5.5 Implement fading of buildings that hide the player (screen-space overlap plus depth test, swapping to a cloned transparent material). Verify: in the browser, walking behind a house fades it and leaving restores it, with no leftover transparent materials (check that renderer material counts return to baseline).
 
 ## 6. Inventory
 
