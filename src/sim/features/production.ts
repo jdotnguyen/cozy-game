@@ -33,7 +33,7 @@ onInteractBuilding('sawmill', (s, p, b, ctx) => {
   if (fed > 0) {
     removeItem(p.backpack, 'log', fed)
     stat(s, 'logsSawn', fed)
-    demonstrate(s, 'courier', b.x + b.w / 2, b.z + b.d / 2)
+    demonstrate(s, 'courier', b.x + b.w / 2, b.z + b.d / 2, ctx)
   }
   const got = collectPlanks(b, p.backpack)
   if (got > 0) p.carried = 'plank'

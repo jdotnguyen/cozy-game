@@ -154,12 +154,15 @@ export interface Job {
   stallId: EntityId | null
 }
 
+export type WorkerAction = 'chop' | 'plant' | 'pickup' | 'deliver'
+
 export type WorkerTask =
-  | { t: 'idle'; reason: string }
-  | { t: 'walk'; path: number[]; step: number; then: WorkerTask }
-  | { t: 'act'; targetId: EntityId | null; tile: number; ticks: number; action: 'chop' | 'plant' | 'pickup' | 'deliver' | 'sell' }
+  /** Waiting. A non-empty reason shows the idle indicator; retry happens after `wait` ticks. */
+  | { t: 'idle'; reason: string; wait: number }
+  /** Walking a path toward any of `goals`; recomputed if the nav grid version changes. */
+  | { t: 'walk'; path: number[]; step: number; goals: number[]; nav: number; then: WorkerTask }
+  | { t: 'act'; targetId: EntityId | null; tile: number; ticks: number; action: WorkerAction }
   | { t: 'nap'; ticks: number }
-  | { t: 'arrive'; path: number[]; step: number }
 
 export interface ResidentEntity {
   id: EntityId

@@ -85,6 +85,13 @@ export function BuildTools() {
   const mapW = useSimSelector((s) => s.map.w)
 
   const tileAt = (p: THREE.Vector3) => [Math.floor(p.x), Math.floor(p.z)] as [number, number]
+  const [, bump] = useState(0)
+  const addArea = (t: [number, number]) => {
+    const i = t[1] * mapW + t[0]
+    if (session.view.areaDraft.includes(i) || session.view.areaDraft.length >= 400) return
+    session.view.areaDraft = [...session.view.areaDraft, i]
+    bump((n) => n + 1)
+  }
 
   const onMove = (e: ThreeEvent<PointerEvent>) => {
     if (mode.kind === 'play') return
@@ -100,6 +107,7 @@ export function BuildTools() {
       const i = t[1] * mapW + t[0]
       if (!stroke.includes(i)) setStroke((s) => [...s, i])
     }
+    if (d && d.button === 0 && mode.kind === 'area') addArea(t)
   }
 
   const onDown = (e: ThreeEvent<PointerEvent>) => {
@@ -123,6 +131,19 @@ export function BuildTools() {
           const [x, z] = originFor(b.type, mode.rot, e.point.x, e.point.z)
           session.send({ type: 'moveBuilding', id: b.id, x, z, rot: mode.rot as Rotation })
           setMode(session, { kind: 'move', id: null, rot: 0 })
+        }
+      }
+    } else if (mode.kind === 'area') {
+      addArea([tx, tz])
+    } else if (mode.kind === 'route') {
+      const occ = s.map.occupant[tz * s.map.w + tx]
+      const ent = occ ? s.entities[occ] : undefined
+      if (ent && (ent.kind === 'building' || ent.kind === 'blueprint')) {
+        if (!mode.from) setMode(session, { ...mode, from: ent.id })
+        else {
+          session.send({ type: 'setCourierRoute', residentId: mode.residentId, from: mode.from, to: ent.id })
+          setMode(session, { kind: 'play' })
+          session.setUi({ panel: mode.residentId })
         }
       }
     } else if (mode.kind === 'paint') {
@@ -170,6 +191,8 @@ export function BuildTools() {
       {mode.kind === 'paint' && <TileMarker tiles={stroke.length ? stroke : cursor ? [cursor[1] * size + cursor[0]] : []} color={mode.floor === 'none' ? '#ff8a7a' : mode.floor === 'path' ? '#f4d6a8' : '#f7a8d0'} />}
       {mode.kind === 'move' && !mode.id && cursor && <TileMarker tiles={[cursor[1] * size + cursor[0]]} color="#9fd3ff" />}
       {mode.kind === 'land' && <LandLabels />}
+      {mode.kind === 'area' && <TileMarker tiles={session.view.areaDraft} color="#8fe3a0" />}
+      {mode.kind === 'route' && cursor && <TileMarker tiles={[cursor[1] * size + cursor[0]]} color="#9fd3ff" />}
     </>
   )
 }
@@ -192,7 +215,7 @@ function PlacementPreview({ type, rot, cursor }: { type: BuildingType; rot: numb
         <meshBasicMaterial color={problem ? '#ff8a7a' : '#8fe3a0'} transparent opacity={0.35} depthWrite={false} />
       </mesh>
       {problem && (
-        <Html position={[0, 0.2, 0]} center zIndexRange={[20, 0]}>
+        <Html position={[0, 0.2, 0]} zIndexRange={[20, 0]}>
           <div className="world-label small">{problem}</div>
         </Html>
       )}
@@ -236,7 +259,7 @@ function LandLabels() {
   return (
     <>
       {labels.map(({ a, x, z }) => (
-        <Html key={a} position={[x, 0.5, z]} center zIndexRange={[20, 0]}>
+        <Html key={a} position={[x, 0.5, z]} zIndexRange={[20, 0]}>
           <div className="world-label">
             <button type="button" className={coins >= price ? 'primary' : ''} onClick={() => session.send({ type: 'buyArea', area: a })}>
               Buy land · {price} coins

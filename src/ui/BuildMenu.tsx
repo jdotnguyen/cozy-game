@@ -21,7 +21,7 @@ export function BuildMenu() {
     return p ? { bench: countItem(p.backpack, 'bench'), birdhouse: countItem(p.backpack, 'birdhouse'), fence: countItem(p.backpack, 'fence') } : {}
   }, jsonEqual)
   const sandbox = useSimSelector((s) => s.settings.everythingUnlocked)
-  if (mode.kind === 'play') return null
+  if (mode.kind === 'play' || mode.kind === 'area' || mode.kind === 'route') return null
   const tool = (label: string, active: boolean, onClick: () => void, hint?: string) => (
     <button type="button" className={`build-item ${active ? 'on' : ''}`} onClick={onClick}>
       <span>{label}</span>
@@ -70,7 +70,7 @@ export function BuildMenu() {
 
 export function BuildHint() {
   const mode = useUi((u) => u.mode)
-  if (mode.kind === 'play') return null
+  if (mode.kind === 'play' || mode.kind === 'area' || mode.kind === 'route') return null
   const text =
     mode.kind === 'build' && mode.building
       ? 'Click to place · R rotate · WASD / right-drag to pan · B to finish'

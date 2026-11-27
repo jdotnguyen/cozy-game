@@ -152,5 +152,38 @@ Branch: `feat/single-player-slice`. There is one commit per task group. Newest e
 - 8 tests.
 - **Performance note:** the simulation runs about 0.37 ms per tick on a medium map in Node, well under the 50 ms tick budget.
 
+### Group 10: Workers. Done.
+- 10.1 (`path.ts`):
+  - A* on the tile grid, 8 directions, never cutting corners past blocked tiles.
+  - Step cost is distance divided by tile speed (paths are 1.6× faster), so workers take a path only when the whole route is quicker.
+  - The search is bounded (12k expansions).
+  - Workers re-plan when the navigation grid version changes.
+  - 6 tests, plus a test of a worker re-routing around a wall of cottages.
+- 10.2: a finished cottage brings a named resident with a Mini Characters model and a quirk, walking in from the nearest walkable map edge. If the edge is unreachable they appear at the door. Checked in the browser: Maple walked from the edge to her cottage.
+- 10.3 (learning by watching):
+  - Each unemployed resident within 9 tiles counts your job actions: felling trees, planting, delivering to blueprints or the sawmill, selling.
+  - At the threshold (chopper 3, planter 2, courier 3, stall keeper 2) they offer the job, with a 💡 bubble and a notice.
+  - E (or the panel) accepts. Declining resets the count.
+  - Learned jobs unlock town-wide, so later residents can be assigned directly.
+  - Checked in the browser end to end: offer → accept → Maple chopped and stored 12 logs in the crate. Screenshot: `docs/offer.png`.
+- 10.4 (jobs):
+  - **Chopper:** works in a painted area and carries logs to the nearest sawmill or crate with room.
+  - **Planter:** takes saplings from piles in its area or from a crate, and plants on free grass.
+  - **Courier:** moves items along a route from a sawmill, crate or shed to a blueprint, sawmill, crate, shed or stall, carrying only what the destination accepts.
+  - **Stall keeper:** stands at its stall, and the stall sells delivered stock.
+  - When blocked, a worker waits with a "…" indicator and a reason, and retries every 2 s.
+  - Accepting a job applies defaults: an area of radius 7 around you, or the nearest sawmill → crate/stall route.
+- 10.5 (quirks):
+  - Hummer: ♪ bubble.
+  - Waver: waves when you are near and it is idle.
+  - Napper: sits for 20 s once a day after lunch.
+  - Head carrier: carries items on its head.
+  - Output is capped at 140 actions per day, and naps fit inside the slack. A test shows a napper and a hummer deliver exactly the same over a full day.
+- **UI:**
+  - In-world panels (E or `openPanel`) for residents (accept or decline, assign, paint work area, set route, stop), crates (take or store), the sawmill, the carpentry bench (craft buttons), the request board (Give buttons) and the stall.
+  - Work-area painting and route picking have HUD controls.
+  - **Fix:** drei's `<Html>` renders in a separate React root and loses context, so `WorldHtml` re-provides the session.
+- 12 worker tests. 98 tests in total.
+
 ## Blockers / for the user
 - **2.3:** review `docs/lineup.png`. To change proportions, edit `PACK_SCALE` and per-model `scale` in `src/assets/manifest.ts`.

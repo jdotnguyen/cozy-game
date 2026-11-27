@@ -40,7 +40,7 @@ onInteract(
     startActing(p, 7)
     if (chopTree(s, t, ctx, p.x, p.z)) {
       stat(s, 'treesFelled')
-      demonstrate(s, 'chopper', t.x + 0.5, t.z + 0.5)
+      demonstrate(s, 'chopper', t.x + 0.5, t.z + 0.5, ctx)
     }
   },
   (_s, _p, t) => t.stage === 'tree',
@@ -80,7 +80,7 @@ export function tileInFront(p: Player): [number, number] {
 }
 
 // E with a sapling selected and nothing in reach plants it in front of you.
-onInteractNothing((s, p, _ctx) => {
+onInteractNothing((s, p, ctx) => {
   const slot = p.backpack[p.activeSlot]
   if (slot?.item !== 'sapling') return 'none'
   const [x, z] = tileInFront(p)
@@ -89,7 +89,7 @@ onInteractNothing((s, p, _ctx) => {
   plantSapling(s, x, z)
   startActing(p, 7)
   stat(s, 'saplingsPlanted')
-  demonstrate(s, 'planter', x + 0.5, z + 0.5)
+  demonstrate(s, 'planter', x + 0.5, z + 0.5, ctx)
 })
 
 // Growth: stumps regrow (showing a sapling stage part-way), planted saplings mature.

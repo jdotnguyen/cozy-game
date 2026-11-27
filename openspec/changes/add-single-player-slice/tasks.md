@@ -63,11 +63,11 @@
 
 ## 10. Workers
 
-- [ ] 10.1 Implement A* pathfinding with path-speed weighting, the incremental navigation grid and route caching. Verify: tests show a longer-but-faster path route is chosen, a faster grass shortcut is chosen, and paths are recalculated after a building blocks the route.
-- [ ] 10.2 Implement cottage completion spawning a named townsperson with a model and a quirk, walking in from the map edge. Verify: a test checks the resident is created when the cottage completes, and in the browser they walk in.
-- [ ] 10.3 Implement learning by watching: per-job demonstration counters within view radius, the offer event and "I can do that!" bubble, accept or decline, and town-wide unlocked jobs for direct assignment. Verify: tests cover reaching the threshold, a declined offer staying learnable, and a second resident being assignable without a demonstration.
-- [ ] 10.4 Implement job state machines for chopper and planter (painted work area), courier (source → destination route) and stall keeper, including idle-and-resume with an indicator. Verify: tests show a chopper idles when every tree is a stump and resumes on regrowth, a courier moves planks sawmill → crate until the crate is full, and a staffed stall sells courier deliveries.
-- [ ] 10.5 Implement quirks (humming, waving, scheduled napping) within each worker's output budget. Verify: a test shows a napping worker and a worker without a quirk deliver equal output over an in-game day.
+- [x] 10.1 Implement A* pathfinding with path-speed weighting, the incremental navigation grid and route caching. Verify: tests show a longer-but-faster path route is chosen, a faster grass shortcut is chosen, and paths are recalculated after a building blocks the route.
+- [x] 10.2 Implement cottage completion spawning a named townsperson with a model and a quirk, walking in from the map edge. Verify: a test checks the resident is created when the cottage completes, and in the browser they walk in.
+- [x] 10.3 Implement learning by watching: per-job demonstration counters within view radius, the offer event and "I can do that!" bubble, accept or decline, and town-wide unlocked jobs for direct assignment. Verify: tests cover reaching the threshold, a declined offer staying learnable, and a second resident being assignable without a demonstration.
+- [x] 10.4 Implement job state machines for chopper and planter (painted work area), courier (source → destination route) and stall keeper, including idle-and-resume with an indicator. Verify: tests show a chopper idles when every tree is a stump and resumes on regrowth, a courier moves planks sawmill → crate until the crate is full, and a staffed stall sells courier deliveries.
+- [x] 10.5 Implement quirks (humming, waving, scheduled napping) within each worker's output budget. Verify: a test shows a napping worker and a worker without a quirk deliver equal output over an in-game day.
 
 ## 11. Day/night, Notebook and HUD
 

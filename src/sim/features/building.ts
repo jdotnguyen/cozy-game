@@ -123,7 +123,7 @@ onInteract('blueprint', (s, p, b, ctx) => {
   startActing(p, 6)
   stat(s, 'delivered', n)
   ctx.emit({ type: 'deliver', x: b.x + b.w / 2, z: b.z + b.d / 2 })
-  demonstrate(s, 'courier', b.x + b.w / 2, b.z + b.d / 2)
+  demonstrate(s, 'courier', b.x + b.w / 2, b.z + b.d / 2, ctx)
   if (p.carried && countItem(p.backpack, p.carried) === 0) p.carried = p.backpack.find(Boolean)?.item ?? null
 })
 

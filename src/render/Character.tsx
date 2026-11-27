@@ -30,7 +30,7 @@ function splitClip(clip: THREE.AnimationClip, keepArms: boolean, name: string): 
  * A Mini Characters model driven by a pose read from sim state every frame, interpolated between
  * the previous and current tick (design.md, Decision 3).
  */
-export function AnimatedCharacter({ model, read, local = false }: { model: ModelId; read: (s: GameState) => Pose | null; local?: boolean }) {
+export function AnimatedCharacter({ model, read, local = false, onHead = false, children }: { model: ModelId; read: (s: GameState) => Pose | null; local?: boolean; onHead?: boolean; children?: React.ReactNode }) {
   const session = useSession()
   const obj = useModelInstance(model)
   const gltf = useModelGltf(model)
@@ -95,7 +95,7 @@ export function AnimatedCharacter({ model, read, local = false }: { model: Model
     if (pose.acting) play([actions.interact])
     else if (pose.sitting) play([actions.sit])
     else if (pose.wave && !pose.moving) play([actions.wave])
-    else if (pose.carried) play([pose.moving ? actions.walkLegs : actions.idleLegs, actions.holdArms])
+    else if (pose.carried && !onHead) play([pose.moving ? actions.walkLegs : actions.idleLegs, actions.holdArms])
     else play([pose.moving ? actions.walk : actions.idle])
     mixer.update(dt)
   })
@@ -103,9 +103,10 @@ export function AnimatedCharacter({ model, read, local = false }: { model: Model
   return (
     <group ref={root} userData={{ character: true }}>
       <primitive object={obj} />
-      <group position={[0, 0.62, 0.38]}>
+      <group position={onHead ? [0, 1.32, 0] : [0, 0.62, 0.38]}>
         <CarriedItem read={() => read(session.state())?.carried ?? null} />
       </group>
+      {children}
     </group>
   )
 }

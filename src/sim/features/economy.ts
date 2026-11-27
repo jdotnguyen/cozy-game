@@ -49,7 +49,7 @@ onInteractBuilding('marketStall', (s, p, b, ctx) => {
   sellAt(s, b, item, qty, ctx)
   if (p.carried === item) p.carried = p.backpack.find(Boolean)?.item ?? null
   startActing(p, 6)
-  demonstrate(s, 'stallKeeper', b.x + b.w / 2, b.z + b.d / 2)
+  demonstrate(s, 'stallKeeper', b.x + b.w / 2, b.z + b.d / 2, ctx)
 })
 
 /** A staffed stall sells the stock couriers bring, one stack per action. */

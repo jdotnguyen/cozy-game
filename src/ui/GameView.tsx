@@ -8,6 +8,7 @@ import { createSession } from '../game/session'
 import type { GameState } from '../sim'
 import { GameScene } from '../render/GameScene'
 import { BuildHint, BuildMenu } from './BuildMenu'
+import { WorkerTools } from './WorkerTools'
 
 export function GameView({ initial, onQuit }: { initial: GameState; onQuit: (state: GameState) => void }) {
   const session = useMemo(() => createSession(initial), [initial])
@@ -38,6 +39,7 @@ export function GameView({ initial, onQuit }: { initial: GameState; onQuit: (sta
         <div className="hud">
           <BuildMenu />
           <BuildHint />
+          <WorkerTools />
         </div>
       </div>
     </SessionContext.Provider>
