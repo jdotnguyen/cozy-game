@@ -1,10 +1,14 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { COMPOSITES, MODELS, modelUrl, type ModelId } from './manifest'
-import { NATURE_MATERIAL_REMAP } from './palette'
+import { CATALOG, PACK_INFO, type PackId } from './catalog.generated'
+import { COMPOSITES, MODELS, PACK_RULES, modelDef, modelScale, modelUrl, type ModelId, type ModelRef } from './manifest'
+import { PACK_REMAPS } from './palette'
 
 const publicDir = path.resolve(__dirname, '../../public')
+const packs = Object.keys(CATALOG) as PackId[]
+const refsOf = (pack: PackId) => CATALOG[pack].map((f) => `${pack}/${f}` as ModelRef)
+const fileOf = (ref: ModelRef) => path.join(publicDir, modelUrl(ref))
 
 function glbJson(file: string): { materials?: { name?: string }[]; images?: { uri?: string }[] } {
   const buf = fs.readFileSync(file)
@@ -12,37 +16,78 @@ function glbJson(file: string): { materials?: { name?: string }[]; images?: { ur
   return JSON.parse(buf.subarray(20, 20 + len).toString('utf8'))
 }
 
-describe('asset manifest', () => {
-  it('every model path exists under public/assets', () => {
-    const missing = (Object.keys(MODELS) as ModelId[]).filter((id) => !fs.existsSync(path.join(publicDir, modelUrl(id))))
-    expect(missing).toEqual([])
+describe('asset catalog', () => {
+  it('matches the model files on disk in both directions', () => {
+    for (const pack of packs) {
+      const onDisk = fs.readdirSync(path.join(publicDir, 'assets', pack)).filter((f) => f.endsWith('.glb')).map((f) => f.slice(0, -4))
+      expect([...CATALOG[pack]].sort(), pack).toEqual(onDisk.sort())
+    }
   })
 
-  it('every texture referenced by a used GLB exists next to it', () => {
+  it('has info, rules and a licence for all 12 packs', () => {
+    expect(packs).toHaveLength(12)
+    expect(Object.keys(PACK_INFO)).toEqual(packs)
+    expect(Object.keys(PACK_RULES).sort()).toEqual([...packs].sort())
+    for (const pack of packs) expect(fs.existsSync(path.join(publicDir, 'assets', pack, 'License.txt')), pack).toBe(true)
+  })
+
+  it('every texture referenced by any model exists next to it', () => {
     const missing: string[] = []
-    for (const id of Object.keys(MODELS) as ModelId[]) {
-      const file = path.join(publicDir, modelUrl(id))
-      for (const img of glbJson(file).images ?? []) {
-        if (img.uri && !fs.existsSync(path.join(path.dirname(file), img.uri))) missing.push(`${id}: ${img.uri}`)
+    for (const ref of packs.flatMap(refsOf)) {
+      for (const img of glbJson(fileOf(ref)).images ?? []) {
+        if (img.uri && !fs.existsSync(path.join(path.dirname(fileOf(ref)), decodeURIComponent(img.uri)))) missing.push(`${ref}: ${img.uri}`)
       }
     }
     expect(missing).toEqual([])
   })
 
-  it('composites only reference known models', () => {
-    for (const [id, def] of Object.entries(COMPOSITES)) {
-      for (const p of def.pieces) expect(MODELS, `${id} uses ${p.model}`).toHaveProperty(p.model)
+  it('every material of a recoloured pack has a palette remap', () => {
+    const recoloured = packs.filter((p) => PACK_RULES[p].recolor)
+    expect(recoloured.sort()).toEqual(['furniture', 'nature'])
+    for (const pack of recoloured) {
+      const remap = PACK_REMAPS[pack] ?? {}
+      const missing = new Set<string>()
+      for (const ref of refsOf(pack)) {
+        for (const mat of glbJson(fileOf(ref)).materials ?? []) {
+          if (mat.name && !(mat.name in remap)) missing.add(mat.name)
+        }
+      }
+      expect([...missing], pack).toEqual([])
+    }
+  })
+})
+
+describe('modelDef', () => {
+  it('returns the curated entry for a game id', () => {
+    expect(modelDef('stump')).toBe(MODELS.stump)
+  })
+
+  it('builds a default from the pack rules for any catalog id, and reuses it', () => {
+    const chair = modelDef('furniture/chair')
+    expect(chair).toEqual({ pack: 'furniture', file: 'chair', footprint: [1, 1], recolor: true, center: true })
+    expect(modelDef('furniture/chair')).toBe(chair)
+    expect(modelDef('food/bread')).toEqual({ pack: 'food', file: 'bread', footprint: [1, 1] })
+    expect(modelUrl('food/bread')).toBe('/assets/food/bread.glb')
+    expect(modelScale('food/bread', 2)).toEqual([0.8, 0.8, 0.8])
+  })
+})
+
+describe('asset manifest', () => {
+  it('every curated model path exists under public/assets', () => {
+    expect((Object.keys(MODELS) as ModelId[]).filter((id) => !fs.existsSync(fileOf(id)))).toEqual([])
+  })
+
+  it('curated entries agree with their file on recolour and centring', () => {
+    for (const id of Object.keys(MODELS) as ModelId[]) {
+      const entry = modelDef(id)
+      const byFile = modelDef(`${entry.pack}/${entry.file}` as ModelRef)
+      expect([entry.recolor, entry.center], id).toEqual([byFile.recolor, byFile.center])
     }
   })
 
-  it('every Nature Kit material used has a palette remap', () => {
-    const missing = new Set<string>()
-    for (const [id, def] of Object.entries(MODELS)) {
-      if (def.pack !== 'nature') continue
-      for (const mat of glbJson(path.join(publicDir, modelUrl(id as ModelId))).materials ?? []) {
-        if (mat.name && !(mat.name in NATURE_MATERIAL_REMAP)) missing.add(mat.name)
-      }
+  it('composites only reference models that exist', () => {
+    for (const [id, def] of Object.entries(COMPOSITES)) {
+      for (const p of def.pieces) expect(fs.existsSync(fileOf(p.model)), `${id} uses ${p.model}`).toBe(true)
     }
-    expect([...missing]).toEqual([])
   })
 })

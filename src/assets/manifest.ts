@@ -1,16 +1,36 @@
-// Asset manifest: maps visual ids to Kenney GLBs with the per-pack scale that puts every
-// model on the shared 1-unit tile grid (design.md, Decision 4). Scales are data: tune them in
-// the lineup scene (?scene=lineup), not in rendering code.
+// Asset manifest: maps visual ids to Kenney GLBs with the per-pack rules that put every model
+// on the shared 1-unit tile grid. Scales are data: tune them in the lineup scene
+// (?scene=lineup), not in rendering code.
+//
+// Any imported model can be used by its catalog id ("food/bread"). Add a curated entry to
+// MODELS for a game object, or to MODEL_OVERRIDES when a model needs its own size everywhere.
 
-export type PackId = 'survival' | 'suburban' | 'commercial' | 'nature' | 'characters'
+import type { CatalogId, PackFile, PackId } from './catalog.generated'
 
-/** Uniform scale per pack that converts its native grid to 1 world unit per tile. */
-export const PACK_SCALE: Record<PackId, number> = {
-  suburban: 2.25, // native grid step 0.4
-  commercial: 2.25,
-  survival: 2, // native grid step 0.5
-  nature: 2.4, // native 1.0 tiles, but its props read small next to the 2.0 kits
-  characters: 1.6, // tuned so a character is ~2/3 of a one-storey suburban house
+export type { CatalogId, PackId }
+
+export interface PackRule {
+  /** Uniform scale that converts the pack's native grid to 1 world unit per tile. */
+  scale: number
+  /** Materials are recoloured from the shared palette (see palette.ts). */
+  recolor?: boolean
+  /** Models are shifted so their horizontal centre sits on the placement point. */
+  center?: boolean
+}
+
+export const PACK_RULES: Record<PackId, PackRule> = {
+  suburban: { scale: 2.25 }, // native grid step 0.4
+  commercial: { scale: 2.25 },
+  industrial: { scale: 2.25 }, // same grid as the other City Kits
+  survival: { scale: 2 }, // native grid step 0.5
+  nature: { scale: 2.4, recolor: true }, // native 1.0 tiles, but its props read small next to the 2.0 kits
+  characters: { scale: 1.6 }, // tuned so a character is ~2/3 of a one-storey suburban house
+  train: { scale: 1 }, // track pieces are already one tile wide
+  car: { scale: 0.75 },
+  food: { scale: 0.4 },
+  furniture: { scale: 1.4, recolor: true, center: true }, // most models pivot on a corner
+  coaster: { scale: 1 }, // track pieces are already on the 1-unit grid
+  watercraft: { scale: 0.6 },
 }
 
 export type Vec3 = readonly [number, number, number]
@@ -18,18 +38,20 @@ export type Vec3 = readonly [number, number, number]
 export interface ModelDef {
   pack: PackId
   file: string
-  /** Multiplier on PACK_SCALE (default 1). A Vec3 scales non-uniformly. */
+  /** Multiplier on the pack scale (default 1). A Vec3 scales non-uniformly. */
   scale?: number | Vec3
   /** Extra yaw in radians so the model's front faces +Z (the default facing). */
   yaw?: number
   /** Footprint in tiles (x, z) when placed on its own. */
   footprint: readonly [number, number]
-  /** Nature Kit models get their materials recoloured from the palette. */
+  /** From the pack rules or MODEL_OVERRIDES. Applied to the loaded file, so it holds per file. */
   recolor?: boolean
+  /** From the pack rules or MODEL_OVERRIDES. Applied to the loaded file, so it holds per file. */
+  center?: boolean
 }
 
 export interface Piece {
-  model: ModelId
+  model: ModelRef
   /** Position in tiles relative to the footprint centre (y is up). */
   pos?: Vec3
   yaw?: number
@@ -43,13 +65,37 @@ export interface CompositeDef {
   light?: { pos: Vec3; color: string; intensity: number; distance: number }
 }
 
-const m = (pack: PackId, file: string, footprint: readonly [number, number] = [1, 1], extra: Partial<ModelDef> = {}): ModelDef => ({
-  pack,
-  file,
-  footprint,
-  ...(pack === 'nature' ? { recolor: true } : {}),
-  ...extra,
-})
+/** Stalls cover 2x2 tiles: their bodies are 1x1 in the kit, and the awnings overhang the front. */
+const STALL: Partial<ModelDef> = { scale: 2, footprint: [2, 2] }
+
+/** Models that need their own size however they are named, including by catalog id. */
+const MODEL_OVERRIDES: Partial<Record<CatalogId, Partial<ModelDef>>> = {
+  'coaster/stall-drinks': STALL,
+  'coaster/stall-food': STALL,
+  'coaster/stall-information': STALL,
+  'coaster/stall-toilets': STALL,
+}
+
+/** What one curated entry may change for itself. Everything else holds for every use of the file. */
+type EntryOptions = Pick<ModelDef, 'scale' | 'yaw'>
+
+const define = (pack: PackId, file: string, footprint?: readonly [number, number], extra: EntryOptions = {}): ModelDef => {
+  const { recolor, center } = PACK_RULES[pack]
+  const own = MODEL_OVERRIDES[`${pack}/${file}` as CatalogId]
+  return {
+    pack,
+    file,
+    ...(recolor ? { recolor } : {}),
+    ...(center ? { center } : {}),
+    ...own,
+    ...extra,
+    footprint: footprint ?? own?.footprint ?? [1, 1],
+  }
+}
+
+/** A curated entry. The file name is checked against the pack's catalog. */
+const m = <P extends PackId>(pack: P, file: NoInfer<PackFile<P>>, footprint?: readonly [number, number], extra?: EntryOptions): ModelDef =>
+  define(pack, file, footprint, extra)
 
 export const MODELS = {
   // Nature & resources (Survival Kit is the primary source, design.md Decision 4)
@@ -248,15 +294,37 @@ export const COMPOSITES = {
 
 export type CompositeId = keyof typeof COMPOSITES
 
-export function modelUrl(id: ModelId): string {
-  const def: ModelDef = MODELS[id]
+/** A curated game model, or any imported model by "<pack>/<file>". */
+export type ModelRef = ModelId | CatalogId
+
+const catalogDefs = new Map<CatalogId, ModelDef>()
+
+const isCurated = (ref: ModelRef): ref is ModelId => Object.hasOwn(MODELS, ref)
+
+/**
+ * The definition for a model. Catalog models get their pack's rules and a 1x1 footprint unless
+ * they have an override. The same object is returned every time, because renderers memoise on it.
+ */
+export function modelDef(ref: ModelRef): ModelDef {
+  if (isCurated(ref)) return MODELS[ref]
+  let def = catalogDefs.get(ref)
+  if (!def) {
+    const slash = ref.indexOf('/')
+    def = define(ref.slice(0, slash) as PackId, ref.slice(slash + 1))
+    catalogDefs.set(ref, def)
+  }
+  return def
+}
+
+export function modelUrl(ref: ModelRef): string {
+  const def = modelDef(ref)
   return `/assets/${def.pack}/${def.file}.glb`
 }
 
 /** Final scale applied to a model: pack scale x model scale x piece scale. */
-export function modelScale(id: ModelId, pieceScale: number | Vec3 = 1): Vec3 {
-  const def: ModelDef = MODELS[id]
-  const base = PACK_SCALE[def.pack]
+export function modelScale(ref: ModelRef, pieceScale: number | Vec3 = 1): Vec3 {
+  const def = modelDef(ref)
+  const base = PACK_RULES[def.pack].scale
   const ms = def.scale ?? 1
   const toV = (s: number | Vec3): Vec3 => (typeof s === 'number' ? [s, s, s] : s)
   const a = toV(ms)

@@ -1,6 +1,8 @@
-// Shared colour palette. Nature Kit ships named flat-colour materials whose original colours
-// clash with the newer Kenney kits, so they are remapped to these values at load time
-// (design.md, Decision 4). Values are tuned by eye in the lineup scene (?scene=lineup).
+// Shared colour palette. Nature Kit and Furniture Kit ship named flat-colour materials whose
+// original colours clash with the newer Kenney kits, so they are remapped to these values at
+// load time. Values are tuned by eye in the lineup scene (?scene=lineup).
+
+import type { PackId } from './catalog.generated'
 
 export const PALETTE = {
   grass: '#7ccf6a',
@@ -29,6 +31,9 @@ export const PALETTE = {
   purple: '#a97fe2',
   tan: '#e5c59c',
   corn: '#f4cf57',
+  blue: '#6aa6e8',
+  metalLight: '#e4e8f2',
+  metalDark: '#5c6378',
 } as const
 
 /** Nature Kit material name -> palette colour. Every material used by an imported Nature model must appear here (tested). */
@@ -56,4 +61,29 @@ export const NATURE_MATERIAL_REMAP: Record<string, string> = {
   colorRedDark: PALETTE.redDark,
   colorYellow: PALETTE.yellow,
   colorTan: PALETTE.tan,
+}
+
+/** Furniture Kit material name -> palette colour. Every material used by an imported Furniture model must appear here (tested). */
+export const FURNITURE_MATERIAL_REMAP: Record<string, string> = {
+  _defaultMat: PALETTE.white,
+  wood: PALETTE.wood,
+  woodDark: PALETTE.woodDark,
+  metal: PALETTE.stone,
+  metalLight: PALETTE.metalLight,
+  metalMedium: PALETTE.stoneDark,
+  metalDark: PALETTE.metalDark,
+  glass: PALETTE.shallowWater, // stays see-through: only the colour is replaced
+  carpet: PALETTE.red,
+  carpetDarker: PALETTE.redDark,
+  carpetWhite: PALETTE.white,
+  carpetBlue: PALETTE.blue,
+  fur: PALETTE.bark,
+  plant: PALETTE.leafGreen,
+  lamp: PALETTE.yellow,
+}
+
+/** The remap table for each pack whose materials are recoloured. */
+export const PACK_REMAPS: Partial<Record<PackId, Record<string, string>>> = {
+  nature: NATURE_MATERIAL_REMAP,
+  furniture: FURNITURE_MATERIAL_REMAP,
 }

@@ -1,0 +1,29 @@
+/* Styles for the development-only asset browser. */
+.ab { position: absolute; inset: 0; display: flex; flex-direction: column; background: var(--paper); }
+
+/* The bar sits above the shared canvas so scrolled previews pass underneath it. */
+.ab-bar {
+  position: relative; z-index: 2; display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px; background: var(--paper-2); border-bottom: 2px solid var(--line);
+}
+.ab-bar select { font: inherit; padding: 7px 10px; border: 2px solid var(--line); border-radius: 10px; }
+.ab-spacer { flex: 1; }
+.ab-canvas { z-index: 1; }
+
+.ab-body { flex: 1; display: flex; min-height: 0; }
+.ab-grid {
+  flex: 1; overflow: auto; display: grid; align-content: start; gap: 10px; padding: 14px;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+}
+button.ab-card { display: flex; flex-direction: column; align-items: stretch; padding: 8px; min-width: 0; background: white; }
+button.ab-card:hover:not(:disabled) { background: #fff1dc; }
+button.ab-card.on { background: #e4f4df; border-color: var(--accent-2); color: var(--ink); }
+.ab-preview { display: block; height: 120px; }
+.ab-name { font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ab-pack { font-size: 12px; color: var(--ink-soft); }
+.ab-error { display: grid; place-items: center; color: #b3402f; font-size: 13px; }
+
+.ab-detail { width: 440px; flex-shrink: 0; overflow: auto; padding: 14px; border-left: 2px solid var(--line); }
+.ab-row { display: flex; align-items: center; gap: 8px; }
+.ab-row code { flex: 1; overflow-wrap: anywhere; user-select: all; }
+.ab-large { display: block; height: 360px; margin-top: 12px; }

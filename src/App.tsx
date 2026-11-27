@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useState } from 'react'
 import { downloadSave, loadTown, newTownId, saveTown } from './game/saves'
 import type { Session } from './game/session'
 import { LineupScene } from './render/LineupScene'
@@ -10,6 +10,9 @@ import { TitleScreen } from './ui/TitleScreen'
 import { TownList } from './ui/TownList'
 
 const params = new URLSearchParams(window.location.search)
+
+// Development only: the condition is false in production builds, so the browser is left out.
+const AssetBrowser = import.meta.env.DEV ? lazy(() => import('./dev/AssetBrowser')) : null
 
 type Screen =
   | { id: 'title'; error?: string }
@@ -47,6 +50,13 @@ export function App() {
   )
 
   if (import.meta.env.DEV && params.get('scene') === 'lineup') return <LineupScene />
+  if (AssetBrowser && params.has('assets')) {
+    return (
+      <Suspense fallback={null}>
+        <AssetBrowser />
+      </Suspense>
+    )
+  }
 
   switch (screen.id) {
     case 'title':

@@ -75,7 +75,8 @@ input[type='text'], input:not([type]) {
 .town-row { display: flex; gap: 6px; align-items: center; }
 .town-row .name { flex: 1; text-align: left; }
 .error { color: #b8433b; font-size: 14px; }
-.credits { max-width: 520px; text-align: left; }
+.credits { box-sizing: border-box; max-width: 576px; max-height: calc(100vh - 32px); overflow: auto; text-align: left; }
+.credit-packs { columns: 2; }
 .credits li { margin-bottom: 4px; }
 
 /* ---------------- In-game HUD ---------------- */

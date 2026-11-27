@@ -1,8 +1,8 @@
 import { useGLTF } from '@react-three/drei'
 import { useLayoutEffect, useMemo } from 'react'
 import * as THREE from 'three'
-import { MODELS, modelScale, modelUrl, type ModelDef, type ModelId } from '../assets/manifest'
-import { NATURE_MATERIAL_REMAP } from '../assets/palette'
+import { modelDef, modelScale, modelUrl, type ModelDef, type ModelRef } from '../assets/manifest'
+import { prepareSource } from './prepareModel'
 
 export interface InstanceXform {
   x: number
@@ -13,21 +13,6 @@ export interface InstanceXform {
   s?: number
 }
 
-const natureMatCache = new Map<string, THREE.Material>()
-function natureMat(mat: THREE.Material): THREE.Material {
-  const c = NATURE_MATERIAL_REMAP[mat.name]
-  if (!c || !(mat instanceof THREE.MeshStandardMaterial)) return mat
-  let m = natureMatCache.get(mat.name)
-  if (!m) {
-    const copy = mat.clone()
-    copy.color.set(c)
-    copy.roughness = 0.9
-    m = copy
-    natureMatCache.set(mat.name, m)
-  }
-  return m
-}
-
 interface Part {
   geometry: THREE.BufferGeometry
   material: THREE.Material | THREE.Material[]
@@ -36,16 +21,14 @@ interface Part {
 }
 
 function extractParts(scene: THREE.Object3D, def: ModelDef): Part[] {
+  prepareSource(scene, def)
   scene.updateMatrixWorld(true)
   const rootInv = new THREE.Matrix4().copy(scene.matrixWorld).invert()
   const parts: Part[] = []
   scene.traverse((o) => {
     const mesh = o as THREE.Mesh
     if (!mesh.isMesh) return
-    const material = def.recolor
-      ? Array.isArray(mesh.material) ? mesh.material.map(natureMat) : natureMat(mesh.material)
-      : mesh.material
-    parts.push({ geometry: mesh.geometry, material, local: new THREE.Matrix4().multiplyMatrices(rootInv, mesh.matrixWorld) })
+    parts.push({ geometry: mesh.geometry, material: mesh.material, local: new THREE.Matrix4().multiplyMatrices(rootInv, mesh.matrixWorld) })
   })
   return parts
 }
@@ -54,8 +37,8 @@ function extractParts(scene: THREE.Object3D, def: ModelDef): Part[] {
  * Draws many copies of one manifest model with one InstancedMesh per sub-mesh
  * (design.md, Decision 6). Rebuilds instance matrices when `items` changes.
  */
-export function InstancedModel({ id, items, castShadow = true, receiveShadow = true }: { id: ModelId; items: readonly InstanceXform[]; castShadow?: boolean; receiveShadow?: boolean }) {
-  const def: ModelDef = MODELS[id]
+export function InstancedModel({ id, items, castShadow = true, receiveShadow = true }: { id: ModelRef; items: readonly InstanceXform[]; castShadow?: boolean; receiveShadow?: boolean }) {
+  const def = modelDef(id)
   const gltf = useGLTF(modelUrl(id))
   const parts = useMemo(() => extractParts(gltf.scene, def), [gltf.scene, def])
   const meshes = useMemo(

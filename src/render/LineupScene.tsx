@@ -2,11 +2,11 @@ import { useAnimations } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { Suspense, useEffect, useRef } from 'react'
 import * as THREE from 'three'
-import type { CompositeId, ModelId, Vec3 } from '../assets/manifest'
+import type { CompositeId, ModelId, ModelRef, Vec3 } from '../assets/manifest'
 import { IsoCamera } from './IsoCamera'
 import { Composite, Model, useModelGltf, useModelInstance } from './models'
 
-/** Dev-only scale check (task 2.3): open /?scene=lineup. */
+/** Dev-only scale check: open /?scene=lineup (add &x=, &z=, &vh= to zoom in). */
 function IdleCharacter({ id, position }: { id: ModelId; position: Vec3 }) {
   const obj = useModelInstance(id)
   const gltf = useModelGltf(id)
@@ -59,28 +59,92 @@ const COMPOSITE_ROW: [CompositeId, Vec3][] = [
   ['flowerbed', [5, 0, 10]],
 ]
 
+/** One reference row per pack added after the first five, each beside a character for size. */
+const PACK_ROWS: [ModelRef, Vec3][] = [
+  // City Kit Industrial
+  ['industrial/building-a', [13, 0, 1]],
+  ['industrial/chimney-large', [18, 0, 1]],
+  ['industrial/windmill', [21, 0, 1]],
+  // Car Kit
+  ['car/sedan', [12, 0, 5.5]],
+  ['car/van', [14, 0, 5.5]],
+  ['car/taxi', [16, 0, 5.5]],
+  ['car/delivery', [18, 0, 5.5]],
+  ['car/tractor', [20, 0, 5.5]],
+  // Train Kit: the locomotive stands on four one-tile track pieces. (The longer "railroad-*"
+  // pieces are modelled 1 unit below their pivot, so they need y = 1 to sit on the ground.)
+  ['train/track', [12, 0, 9]],
+  ['train/track', [12, 0, 10]],
+  ['train/track', [12, 0, 11]],
+  ['train/track', [12, 0, 12]],
+  ['train/train-locomotive-a', [12, 0.15, 10.5]],
+  ['train/train-electric-city-a', [15, 0, 10.5]],
+  ['train/train-carriage-box', [18, 0, 10.5]],
+  ['train/railroad-straight', [20, 1, 9]],
+  // Coaster Kit, with a house to compare against. Stalls cover 2x2 tiles, so they sit on tile corners.
+  ['coaster/stall-food', [11.5, 0, 15.5]],
+  ['coaster/stall-drinks', [14.5, 0, 15.5]],
+  ['coaster/stall-information', [17.5, 0, 15.5]],
+  ['coaster/stall-toilets', [8.5, 0, 12.5]],
+  ['coaster/bench', [19.5, 0, 15]],
+  ['houseA', [22, 0, 15]],
+  // Furniture Kit (each should sit centred on its tile)
+  ['furniture/table', [12, 0, 19]],
+  ['furniture/chair', [14, 0, 19]],
+  ['furniture/bedSingle', [16, 0, 19]],
+  ['furniture/kitchenStove', [18, 0, 19]],
+  ['furniture/kitchenBar', [19, 0, 19]],
+  ['furniture/pottedPlant', [20, 0, 19]],
+  // Food Kit
+  ['food/bread', [12, 0, 22]],
+  ['food/apple', [13, 0, 22]],
+  ['food/pie', [14, 0, 22]],
+  ['food/cake', [15, 0, 22]],
+  ['food/pizza', [16, 0, 22]],
+  ['food/fish', [17, 0, 22]],
+  ['food/loaf-baguette', [18, 0, 22]],
+  // Watercraft Kit
+  ['watercraft/boat-fishing-small', [2, 0, 15]],
+  ['watercraft/boat-row-small', [6, 0, 15]],
+  // Commercial shopfront and Nature crops, at their existing scales
+  ['commercial/building-a', [2, 0, 20]],
+  ['nature/crop_carrot', [5, 0, 20]],
+  ['nature/crop_pumpkin', [6.5, 0, 20]],
+  ['nature/crops_wheatStageB', [8, 0, 20]],
+]
+
+const PACK_ROW_CHARACTERS: Vec3[] = [
+  [22.5, 0, 3], [22, 0, 5.5], [22, 0, 10.5], [20, 0, 15], [22, 0, 19], [20, 0, 22], [8, 0, 15], [9.5, 0, 20],
+]
+
 export function LineupScene() {
   const params = new URLSearchParams(window.location.search)
-  const target = useRef(new THREE.Vector3(Number(params.get('x') ?? 4.5), 0, Number(params.get('z') ?? 5)))
-  const viewHeight = useRef(Number(params.get('vh') ?? 13))
+  const target = useRef(new THREE.Vector3(Number(params.get('x') ?? 11.5), 0, Number(params.get('z') ?? 11.5)))
+  const viewHeight = useRef(Number(params.get('vh') ?? 25))
   return (
     <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 2]}>
       <color attach="background" args={['#bfe3f2']} />
       <IsoCamera target={target} viewHeight={viewHeight} />
       <hemisphereLight args={['#fff6e5', '#7ca86b', 1.4]} />
       <directionalLight
-        position={[8, 14, 6]}
+        position={[16, 28, 12]}
         intensity={2.2}
         castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-12}
-        shadow-camera-right={12}
-        shadow-camera-top={12}
-        shadow-camera-bottom={-12}
+        shadow-mapSize={[4096, 4096]}
+        shadow-camera-left={-36}
+        shadow-camera-right={36}
+        shadow-camera-top={36}
+        shadow-camera-bottom={-36}
         shadow-bias={-0.0005}
       />
       <Suspense fallback={null}>
-        <TileGrid w={10} d={12} />
+        <TileGrid w={24} d={24} />
+        {PACK_ROWS.map(([id, p]) => (
+          <Model key={`${id}@${p.join()}`} id={id} position={p} />
+        ))}
+        {PACK_ROW_CHARACTERS.map((p) => (
+          <IdleCharacter key={p.join()} id="characterMaleA" position={p} />
+        ))}
         {MODEL_ROW.map(([id, p]) => (
           <Model key={id} id={id} position={p} />
         ))}
