@@ -96,9 +96,11 @@ export function startHosting(session: Session, room: RoomEndpoint, opts: HostOpt
     if (g.playerId && opts2.leave && session.state().players[g.playerId] && !session.state().players[g.playerId]!.away) {
       sim.submit({ type: 'playerLeave', playerId: session.playerId, guestId: g.playerId })
     }
+    // The last guest leaving can re-pause a host whose menu is open: apply the leave now, not on resume.
+    refreshRoster()
+    if (session.runner.paused) sim.flush()
     // Let the goodbye message go out before the link closes.
     setTimeout(() => g.t.close(), opts2.message ? 200 : 0)
-    refreshRoster()
   }
 
   function onHello(g: Guest, m: Extract<ReturnType<typeof parseGuestMessage>, { t: 'hello' }>) {

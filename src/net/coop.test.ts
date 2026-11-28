@@ -312,3 +312,18 @@ describe('drop in and drop out', () => {
     expect(ended).toEqual([NET_TEXT.hostClosed])
   })
 })
+
+describe('review fixes from the browser playtest', () => {
+  it('removing the only guest while the host’s menu is open still takes them out of the world', async () => {
+    const w = hostTown('KICKPAUSED')
+    await join(w, keyOf(1))
+    w.host.setUi({ paused: true })
+    expect(w.host.runner.paused).toBe(false) // a guest is in: the menu doesn't pause
+    w.link.removeGuest!('g1')
+    w.guests = []
+    await play(w, 300)
+    expect(w.host.runner.paused).toBe(true) // alone again: the open menu pauses
+    expect(w.host.state().players.g1?.away).toBe(true)
+    expect(w.host.ui.notices.map((n) => n.text)).toContain('Sam left')
+  })
+})

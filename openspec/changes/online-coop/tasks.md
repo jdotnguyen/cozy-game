@@ -55,9 +55,9 @@ Slices marked [UI] go to the `implementer` agent. Everything else stays in the m
 
 ## 9. Integration
 
-- [ ] 9.1 Two-browser playtest through the real PeerJS cloud, with two isolated browser contexts on the dev server. Cover: host invites, guest joins, both chop, build and claim a goal, name tags and arrows, the guest's Escape doesn't pause, the host removes and then the guest rejoins with a new code and keeps their backpack, the host quits and the guest gets the message. Record the results in the change notes.
+- [x] 9.1 Two-browser playtest through the real PeerJS cloud, with two isolated browser contexts on the dev server. Cover: host invites, guest joins, both chop, build and claim a goal, name tags and arrows, the guest's Escape doesn't pause, the host removes and then the guest rejoins with a new code and keeps their backpack, the host quits and the guest gets the message. Record the results in the change notes.
 - [x] 9.2 Measure the host's patch build time and bandwidth per guest on the starter fixture and on a large-map town. Verify the targets of 2 ms or less and 40 KB/s or less, or apply the tree fallback from design Decision 2 and measure again.
-- [ ] 9.3 Run the full checks: `openspec validate online-coop --strict`, typecheck, lint, all tests and the build. Verify that all pass.
+- [x] 9.3 Run the full checks: `openspec validate online-coop --strict`, typecheck, lint, all tests and the build. Verify that all pass.
 
 ## Workflow follow-up
 

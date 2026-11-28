@@ -225,7 +225,13 @@ function makeGame(state: GameState, me: PlayerId, t: Transport, now: () => numbe
     live.stop()
     if (typeof window !== 'undefined') window.removeEventListener('pagehide', onPageHide)
     t.close()
-    for (const fn of endListeners.splice(0)) fn(message)
+    // Take down name tags and arrows in an ordinary render first, then leave the game screen on the
+    // next task: unmounting the whole scene while their own React roots are mid-render throws.
+    roster = []
+    for (const l of netListeners) l()
+    setTimeout(() => {
+      for (const fn of endListeners.splice(0)) fn(message)
+    }, 0)
   }
   const onPageHide = () => {
     send({ v: 1, t: 'bye' })
