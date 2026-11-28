@@ -99,14 +99,14 @@
 
 ## 6. Rendering and UI (implementer agents)
 
-- [ ] 6.1 Rendering:
+- [x] 6.1 Rendering:
   - visitors (unused Mini Characters models, a bag once they've bought, a mood bubble on leaving)
   - visuals for the eight new buildings: field and orchard growth stages from `progress`, and the station
   - item icons for the new items
   - a lineup-scene row for every new model
 
   Verify with a lineup screenshot and an in-game screenshot of visitors shopping.
-- [ ] 6.2 Panels and HUD:
+- [x] 6.2 Panels and HUD:
   - the generic recipe Manage panel (recipe picker, inputs and outputs, progress, staff)
   - build-menu entries with reward locks and the one-per-town message
   - Settings controls for Most visitors at once and the keep level (hidden until Auto-sell)

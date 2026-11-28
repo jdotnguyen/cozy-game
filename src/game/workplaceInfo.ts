@@ -2,6 +2,7 @@
 // Read-only over sim state.
 import { BUILDINGS } from '../sim/buildings'
 import { staffOnDuty } from '../sim/duty'
+import { isRecipeWorkplace, recipeProblem } from '../sim/features/recipes'
 import { hutTrees, roleOf } from '../sim/features/workplaces'
 import { residentStatus, ROLE_NAMES } from '../sim/features/workers'
 import { countItem, spaceFor } from '../sim/inventory'
@@ -44,6 +45,13 @@ const FIGURE: Record<WorkRole, string> = {
 }
 
 function problemOf(s: GameState, b: BuildingEntity, role: WorkRole): string | null {
+  if (isRecipeWorkplace(b)) {
+    const why = recipeProblem(s, b)
+    if (why) return why
+    if (!isWorkday(s) && b.staff.length) return 'Closed for the night'
+    if (b.staff.length === 0 && b.staffLimit > 0) return 'Needs staff'
+    return null
+  }
   if (role === 'forester') {
     if (spaceFor(b.out, 'log') === 0) return 'Output full: build a crate'
     if (hutTrees(s, b) === 0) return 'No trees ready nearby'

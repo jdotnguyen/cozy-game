@@ -2,7 +2,9 @@ import { useAnimations } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
 import { Suspense, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
-import type { CompositeId, ModelId, ModelRef, Vec3 } from '../assets/manifest'
+import { VISITOR_CHARACTERS, type CompositeId, type ModelId, type ModelRef, type Vec3 } from '../assets/manifest'
+import type { BuildingType, ItemKind } from '../sim'
+import { ItemVisual } from './CarriedItem'
 import { IsoCamera } from './IsoCamera'
 import { DECOR, DECOR_SETS, setPieces, type DecorSetId } from '../sim/decor'
 import { rotatedSize } from '../sim/buildings'
@@ -266,6 +268,49 @@ function PathShapes() {
   )
 }
 
+/** Change 2 visuals (visitors-and-chains task 6.1): open /?scene=lineup&x=15&z=75&vh=30. */
+const CHAIN_Z = 70
+const CHAIN_BUILDINGS: { type: BuildingType; x: number; z: number; growth?: number }[] = [
+  { type: 'wheatField', x: 2, z: 2, growth: 0 },
+  { type: 'wheatField', x: 6, z: 2, growth: 3 },
+  { type: 'wheatField', x: 10, z: 2, growth: 12 },
+  { type: 'orchard', x: 14, z: 2, growth: 0 },
+  { type: 'orchard', x: 18, z: 2, growth: 6 },
+  { type: 'orchard', x: 22, z: 2, growth: 12 },
+  { type: 'bakery', x: 2, z: 7 },
+  { type: 'craftWorkshop', x: 5.5, z: 7 },
+  { type: 'familyHouse', x: 10, z: 7.5 },
+  { type: 'warehouse', x: 16, z: 7.5 },
+  { type: 'shuttleStop', x: 20, z: 7 },
+  { type: 'trainStation', x: 4.5, z: 14.5 },
+]
+const CHAIN_ITEMS: ItemKind[] = ['wheat', 'bread', 'apple', 'applePie', 'lantern', 'flowerPot']
+
+function ChainLineup() {
+  return (
+    <group position={[0, 0, CHAIN_Z]}>
+      <TileGrid w={26} d={20} />
+      {CHAIN_BUILDINGS.map((b, i) => {
+        const [w, d] = rotatedSize(b.type, 0)
+        return (
+          <group key={i} position={[b.x + w / 2, 0, b.z + d / 2]}>
+            <BuildingVisual type={b.type} variant={0} growth={b.growth} />
+          </group>
+        )
+      })}
+      {CHAIN_ITEMS.map((item, i) => (
+        <group key={item} position={[12 + i * 1.2, 0, 14]}>
+          <ItemVisual item={item} />
+        </group>
+      ))}
+      {VISITOR_CHARACTERS.map((id, i) => (
+        <IdleCharacter key={id} id={id} position={[12 + i * 1.1, 0, 16.5]} />
+      ))}
+      <IdleCharacter id="characterMaleD" position={[12 + VISITOR_CHARACTERS.length * 1.1, 0, 16.5]} />
+    </group>
+  )
+}
+
 export function LineupScene() {
   const params = new URLSearchParams(window.location.search)
   const target = useRef(new THREE.Vector3(Number(params.get('x') ?? 11.5), 0, Number(params.get('z') ?? 11.5)))
@@ -305,6 +350,7 @@ export function LineupScene() {
         <DecorSets />
         <StarterLayouts />
         <PathShapes />
+        <ChainLineup />
       </Suspense>
     </Canvas>
   )

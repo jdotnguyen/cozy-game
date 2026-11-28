@@ -17,6 +17,15 @@ describe('audio mapping', () => {
     expect(cuesFor(events, 'p1', 0, 0).map((c) => c.sfx).sort()).toEqual(['build', 'chop', 'coin', 'pickup', 'place'])
   })
 
+  it('visitor arrivals chime (differently by train) and purchases pop a coin', () => {
+    const walk = cuesFor([{ type: 'visitorArrived', id: 'v1', gateway: 'g1', train: false }], 'p1', 0, 0)
+    const train = cuesFor([{ type: 'visitorArrived', id: 'v2', gateway: 'g2', train: true }], 'p1', 0, 0)
+    expect(walk).toHaveLength(1)
+    expect(train).toHaveLength(1)
+    expect(walk[0]!.sfx).not.toBe(train[0]!.sfx)
+    expect(cuesFor([{ type: 'visitorBought', id: 'v1', item: 'bread', coins: 5, x: 1, z: 1 }], 'p1', 0, 0).map((c) => c.sfx)).toEqual(['coin'])
+  })
+
   it("other players' pick-ups are silent, far-away sounds are quieter or silent", () => {
     expect(cuesFor([{ type: 'pickup', playerId: 'p2', item: 'log', qty: 1 }], 'p1', 0, 0)).toEqual([])
     const near = cuesFor([{ type: 'chop', x: 1, z: 0 }], 'p1', 0, 0)[0]!

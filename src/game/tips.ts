@@ -2,6 +2,7 @@
 // time its moment happens on this device; the Guide lists every tip seen. Seen tips, the Show tips
 // switch and the towns already welcomed live in localStorage, never in a town save.
 import { useSyncExternalStore } from 'react'
+import { BUILDINGS } from '../sim/buildings'
 import { buyableAreas, landPrice } from '../sim/features/land'
 import { visibleGoals } from '../sim/features/notebook'
 import { tileInFront } from '../sim/features/trees'
@@ -114,6 +115,27 @@ export const TIPS: readonly Tip[] = [
     text: 'Your first sale: a market stall turns goods into coins.',
     more: 'Stock the stall with items, and its keeper sells them to visitors.\nCoins pay for buildings, land and decorations.',
     trigger: { kind: 'state', test: (s) => Object.entries(s.notebook.stats).some(([k, v]) => k.startsWith('sold:') && v > 0) },
+  },
+  {
+    id: 'firstRecipeWorkplace', topic: 'Businesses',
+    text: 'Fields, bakeries and workshops make goods from what couriers bring.',
+    more: 'Open Manage to choose what it makes, and give it staff.\nBread and other goods can be stocked at a market stall.',
+    trigger: {
+      kind: 'state',
+      test: (s) => Object.values(s.entities).some((e) => e.kind === 'building' && !!BUILDINGS[e.type].recipes),
+    },
+  },
+  {
+    id: 'firstVisitor', topic: 'Visitors',
+    text: 'A visitor arrived, and may buy from your stalls.',
+    more: 'Visitors walk in from a road, shuttle stop or train station.\nKeep stalls stocked with what they ask for, and they leave happy.',
+    trigger: { kind: 'event', type: 'visitorArrived' },
+  },
+  {
+    id: 'firstSadVisitor', topic: 'Visitors',
+    text: 'A visitor left sad: what they wanted was not for sale.',
+    more: 'Click a visitor to see what they want, such as bread.\nKeep a bakery busy and a stall stocked with it.',
+    trigger: { kind: 'event', type: 'visitorLeft', match: (e) => e.type === 'visitorLeft' && e.mood === 'sad' },
   },
   {
     id: 'landAffordable', topic: 'Businesses',

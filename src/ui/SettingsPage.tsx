@@ -4,7 +4,8 @@ import { useState } from 'react'
 import { jsonEqual, useSession, useSimSelector } from '../game/hooks'
 import { resetTips, setShowTips, useTips } from '../game/tips'
 import { DEFAULT_PREFS, setPrefs, usePrefs, type Prefs } from '../game/settings'
-import type { WorldSettings } from '../sim'
+import type { AbilityId, WorldSettings } from '../sim'
+import { hasAbility } from '../sim/tiers'
 import { TOWN_SETTINGS, type TownSetting } from '../sim/townSettings'
 
 interface DeviceSetting {
@@ -42,7 +43,12 @@ function Row({ label, description, def, isDefault, onReset, children }: {
 }
 
 /** Controls for the town settings, used by the Settings page and the new-town screen. */
-export function TownSettingControls({ values, onChange }: { values: WorldSettings; onChange: (key: string, value: number | boolean) => void }) {
+export function TownSettingControls({ values, onChange, has }: {
+  values: WorldSettings
+  onChange: (key: string, value: number | boolean) => void
+  /** Whether the town has a tier ability; settings that require one are hidden without it (and on the new-town screen). */
+  has?: (ability: AbilityId) => boolean
+}) {
   const control = (d: TownSetting) => {
     if (d.kind === 'boolean') {
       const v = d.get(values)
@@ -58,7 +64,7 @@ export function TownSettingControls({ values, onChange }: { values: WorldSetting
   }
   return (
     <>
-      {TOWN_SETTINGS.map((d) => (
+      {TOWN_SETTINGS.filter((d) => !d.requires || has?.(d.requires)).map((d) => (
         <Row key={d.key} label={d.label} description={d.description} def={fmtDefault(d.default, d.kind === 'number' ? d.unit : '')}
           isDefault={d.get(values) === d.default} onReset={() => onChange(d.key, d.default)}>
           {control(d)}
@@ -96,6 +102,7 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
   const session = useSession()
   const prefs = usePrefs()
   const town = useSimSelector((s) => s.settings, jsonEqual)
+  const abilities = useSimSelector((s) => (['autoSell'] as AbilityId[]).filter((a) => hasAbility(s, a)), jsonEqual)
   const [tab, setTab] = useState<'device' | 'town'>('device')
   const setTown = (key: string, value: number | boolean) => {
     session.send({ type: 'setTownSetting', key, value })
@@ -133,7 +140,7 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
       ) : (
         <>
           <div className="desc" style={{ fontSize: 12 }}>Saved with this town, and kept in exported saves.</div>
-          <TownSettingControls values={town} onChange={setTown} />
+          <TownSettingControls values={town} onChange={setTown} has={(a) => abilities.includes(a)} />
         </>
       )}
       <div className="row end">

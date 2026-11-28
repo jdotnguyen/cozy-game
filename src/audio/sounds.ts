@@ -95,6 +95,9 @@ export function cuesFor(events: SimEvent[], localPlayer: string, lx: number, lz:
       case 'crafted': if (e.playerId === localPlayer) out.push({ sfx: 'craft', gain: 1 }); break
       case 'hired': out.push({ sfx: 'hired', gain: 1 }); break
       case 'requestFulfilled': out.push({ sfx: 'fanfare', gain: 1 }); break
+      // A soft chime for a walker arriving; a warmer cue when a train brings them. Coins pop where they buy.
+      case 'visitorArrived': out.push({ sfx: e.train ? 'hired' : 'chime', gain: 0.5 }); break
+      case 'visitorBought': at('coin', e.x, e.z); break
       case 'tierReached': out.push({ sfx: 'fanfare', gain: 1 }); break
       case 'levelUp': out.push({ sfx: 'levelUp', gain: 1 }); break
       case 'star': out.push({ sfx: 'star', gain: 1 }); break

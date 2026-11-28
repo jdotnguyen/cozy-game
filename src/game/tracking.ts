@@ -54,6 +54,8 @@ const RESOLVERS: Record<string, Resolver> = {
   buildCottage: buildTarget('cottage'),
   buildCarpentry: buildTarget('carpentryBench'),
   buildTownhouse: buildTarget('townhouse'),
+  bakeBread: (s, p) => entityOf(nearest(s, p, building('bakery'))) ?? { kind: 'build', building: 'bakery' },
+  welcomeVisitors: (s) => (s.town.squareId && s.entities[s.town.squareId] ? { kind: 'entity', id: s.town.squareId } : null),
   paintPath: () => ({ kind: 'tool', tool: 'path' }),
   flowerbeds: () => ({ kind: 'tool', tool: 'flowerbed' }),
   decorateSquare: (s) => (s.town.squareId && s.entities[s.town.squareId] ? { kind: 'entity', id: s.town.squareId } : null),

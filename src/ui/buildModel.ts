@@ -1,8 +1,25 @@
 // Pure helpers for the build menu and tools: decoration grouping, the build-choice string, brush lines.
 import { DECOR, DECOR_SETS, type DecorSetId } from '../sim/decor'
-import type { GameState } from '../sim/types'
+import { BUILDINGS } from '../sim/buildings'
+import type { BuildingType, GameState } from '../sim/types'
+import { alreadyHasOne, isUnlocked } from '../sim/features/building'
 import { unlockLabel } from '../sim/features/decorations'
-import { isDecorSetUnlocked } from '../sim/tiers'
+import { buildingUnlockLabel, isDecorSetUnlocked } from '../sim/tiers'
+
+export interface MenuEntryState {
+  type: BuildingType
+  /** The build menu can start placing it. */
+  available: boolean
+  /** Why not: "Unlocks at Industry tier 4", "The town already has one", or plain "Locked". */
+  note: string | null
+}
+
+/** How one building shows in the build menu: available, locked (with what unlocks it) or already built. */
+export function menuEntry(s: GameState, type: BuildingType): MenuEntryState {
+  if (!isUnlocked(s, type)) return { type, available: false, note: BUILDINGS[type].unlock === 'reward' ? `Unlocks at ${buildingUnlockLabel(type)}` : 'Locked' }
+  if (alreadyHasOne(s, type)) return { type, available: false, note: 'The town already has one' }
+  return { type, available: true, note: null }
+}
 
 export interface DecorPieceEntry {
   id: string

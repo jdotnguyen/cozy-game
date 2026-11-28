@@ -19,6 +19,7 @@ import { Scatter, TreesAndRocks } from './Nature'
 import { InWorldPanel } from './Panels'
 import { Piles } from './Piles'
 import { Residents } from './Residents'
+import { Visitors } from './Visitors'
 
 export const ZOOM_MIN = 7 // most zoomed-in view height (world units)
 export const ZOOM_MAX = 30 // most zoomed-out
@@ -103,6 +104,7 @@ export function GameScene() {
         <BuildTools />
         <Players />
         <Residents />
+        <Visitors />
         <TrackTint />
         <InteractHighlight />
         <InteractHint />

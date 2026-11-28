@@ -234,6 +234,12 @@ export const TOWNSFOLK_CHARACTERS = [
   'characterMaleE', 'characterMaleF', 'characterMaleG', 'characterKnight', 'characterAlien',
 ] as const satisfies readonly ModelId[]
 
+/** Visitor looks (indexed by `visitor.look`): the player pool, so none of them is a townsfolk model. */
+export const VISITOR_CHARACTERS = [
+  'characterFemaleA', 'characterMaleA', 'characterFemaleB', 'characterMaleB',
+  'characterFemaleC', 'characterMaleC', 'characterWorker', 'characterRobot',
+] as const satisfies readonly ModelId[]
+
 export const COTTAGE_MODELS = ['houseH', 'houseI', 'houseG', 'houseA', 'houseM'] as const satisfies readonly ModelId[]
 
 /** Production buildings assembled from kit pieces (design.md, Decision 5). */
@@ -349,6 +355,83 @@ export const COMPOSITES = {
       { model: 'planter', pos: [1.1, 0, 1.1], scale: 0.8 },
       { model: 'flowerYellow', pos: [-1.1, 0.24, -1.1], scale: 0.6 },
       { model: 'flowerRed', pos: [1.1, 0.24, 1.1], scale: 0.6 },
+    ],
+  },
+  // Change 2 buildings (visitors-and-chains task 6.1). The wheat field and orchard are drawn by Crops.tsx.
+  bakery: {
+    footprint: [2, 2],
+    pieces: [
+      // A low two-storey shopfront (building-a is a three-storey block, too tall beside the cottages).
+      { model: 'commercial/building-c', pos: [0, 0, -0.1], scale: 0.85 },
+      { model: 'commercial/detail-awning', pos: [0, 0.55, 0.42], scale: 0.85 },
+      { model: 'box', pos: [0.6, 0, 0.85], scale: 0.6 },
+      { model: 'food/loaf', pos: [0.6, 0.5, 0.85], scale: 2.2, yaw: 0.4 },
+      { model: 'food/loaf-round', pos: [-0.5, 0, 0.9], scale: 2.4 },
+    ],
+  },
+  craftWorkshop: {
+    footprint: [3, 2],
+    pieces: [
+      { model: 'commercial/building-e', pos: [0, 0, -0.15], scale: 0.75 },
+      { model: 'workbench', pos: [-1.0, 0, 0.8], scale: 1.1 },
+      { model: 'nature/pot_large', pos: [0.35, 0, 0.85], scale: 0.8 },
+      { model: 'flowerRed', pos: [0.35, 0.3, 0.85], scale: 0.8 },
+      { model: 'furniture/lampRoundTable', pos: [1.1, 0, 0.8], scale: 1.6 },
+    ],
+  },
+  familyHouse: {
+    footprint: [4, 4],
+    pieces: [
+      { model: 'suburban/building-type-d', pos: [0, 0, -0.7], scale: 1 },
+      { model: 'planter', pos: [-1.2, 0, 0.8], scale: 0.9 },
+      { model: 'flowerYellow', pos: [-1.2, 0.27, 0.8], scale: 0.7 },
+      { model: 'planter', pos: [1.2, 0, 0.8], scale: 0.9 },
+      { model: 'flowerRed', pos: [1.2, 0.27, 0.8], scale: 0.7 },
+      { model: 'suburban/tree-small', pos: [1.5, 0, 1.4], scale: 1 },
+      { model: 'fenceLow', pos: [-0.4, 0, 1.7], scale: 1 },
+      { model: 'fenceLow', pos: [0.4, 0, 1.7], scale: 1 },
+    ],
+  },
+  warehouse: {
+    footprint: [4, 3],
+    pieces: [
+      { model: 'industrial/building-a', pos: [0, 0, -0.3], scale: 0.85 },
+      { model: 'boxLarge', pos: [-1.3, 0, 1.1], scale: 1.2 },
+      { model: 'box', pos: [-0.6, 0, 1.15], scale: 1.2 },
+      { model: 'box', pos: [-0.6, 0.5, 1.15], scale: 1, yaw: 0.4 },
+      { model: 'barrel', pos: [1.4, 0, 1.1], scale: 0.9 },
+    ],
+  },
+  shuttleStop: {
+    footprint: [2, 1],
+    pieces: [
+      { model: 'stump', pos: [-0.8, 0, -0.2], scale: [0.3, 3.8, 0.3] },
+      { model: 'stump', pos: [0.8, 0, -0.2], scale: [0.3, 3.8, 0.3] },
+      { model: 'awningWide', pos: [0, 1.15, -0.2], scale: [1.1, 0.8, 2] },
+      { model: 'coaster/bench', pos: [0, 0, -0.2], scale: 1.3 },
+      { model: 'signpostSingle', pos: [0.95, 0, 0.35], scale: 2 },
+    ],
+  },
+  trainStation: {
+    footprint: [5, 3],
+    pieces: [
+      { model: 'coaster/station', pos: [-0.7, 0, -0.55], scale: 2.3 },
+      { model: 'coaster/station-fence', pos: [-0.7, 0, -0.55], scale: 2.3 },
+      { model: 'commercial/building-d', pos: [1.7, 0, -0.6], scale: 0.9 },
+      { model: 'train/track', pos: [-2, 0, 1.0], yaw: Math.PI / 2 },
+      { model: 'train/track', pos: [-1, 0, 1.0], yaw: Math.PI / 2 },
+      { model: 'train/track', pos: [0, 0, 1.0], yaw: Math.PI / 2 },
+      { model: 'train/track', pos: [1, 0, 1.0], yaw: Math.PI / 2 },
+      { model: 'train/track', pos: [2, 0, 1.0], yaw: Math.PI / 2 },
+      { model: 'coaster/bench', pos: [-1.5, 0, 0.35], yaw: Math.PI, scale: 0.9 },
+    ],
+  },
+  // A carried flower pot (items only).
+  flowerPotItem: {
+    footprint: [1, 1],
+    pieces: [
+      { model: 'nature/pot_large', pos: [0, 0, 0], scale: 1 },
+      { model: 'flowerRed', pos: [0, 0.35, 0], scale: 1 },
     ],
   },
   flowerbed: {
