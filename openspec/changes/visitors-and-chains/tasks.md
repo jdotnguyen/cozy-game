@@ -119,15 +119,15 @@
 
 ## 7. Integration
 
-- [ ] 7.1 Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`, and verify that all pass.
-- [ ] 7.2 Browser playtest. Verify with screenshots that the console shows no errors and that each of these works:
+- [x] 7.1 Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`, and verify that all pass.
+- [x] 7.2 Browser playtest. Verify with screenshots that the console shows no errors and that each of these works:
   - a new starter town: build a wheat field and a bakery, tick bread, and watch visitors arrive, buy bread and leave happy
   - a sad visitor with its tip
   - the recipe panel switching a recipe
   - with `cozyDev.raiseBar`, place a shuttle stop and a warehouse, and see the warehouse locked before its tier
   - Settings at 0 visitors
   - import the version 3 fixture
-- [ ] 7.3 Update `README.md` (visitors, gateways, the new buildings and chains, the new settings) and the design's balance numbers. Verify that the README describes what the game does after this change.
+- [x] 7.3 Update `README.md` (visitors, gateways, the new buildings and chains, the new settings) and the design's balance numbers. Verify that the README describes what the game does after this change.
 
 ## Workflow follow-up
 
