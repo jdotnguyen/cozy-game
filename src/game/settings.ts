@@ -6,10 +6,13 @@ export interface Prefs {
   sfxVolume: number
   /** Ambient occlusion (design.md, Decision 6: on by default, can be turned off). */
   ambientOcclusion: boolean
+  /** Co-op: the name shown to friends, and the character used when joining (online-coop spec). */
+  playerName: string
+  guestCharacter: string
 }
 
 const KEY = 'cozy-town:prefs'
-export const DEFAULT_PREFS: Prefs = { musicVolume: 0.5, sfxVolume: 0.7, ambientOcclusion: true }
+export const DEFAULT_PREFS: Prefs = { musicVolume: 0.5, sfxVolume: 0.7, ambientOcclusion: true, playerName: '', guestCharacter: 'characterMaleB' }
 
 function load(): Prefs {
   try {

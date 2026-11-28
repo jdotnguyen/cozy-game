@@ -11,7 +11,8 @@ import { hasAbility } from '../sim/tiers'
 import { TOWN_SETTINGS, type TownSetting } from '../sim/townSettings'
 
 interface DeviceSetting {
-  key: keyof Prefs
+  /** Only the volume and graphics prefs show here; the co-op name and character are set when inviting or joining. */
+  key: 'musicVolume' | 'sfxVolume' | 'ambientOcclusion'
   label: string
   description: string
   kind: 'range' | 'boolean'
