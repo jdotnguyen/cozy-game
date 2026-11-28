@@ -274,7 +274,7 @@ function LandLabels() {
       {labels.map(({ a, x, z }) => (
         <Html key={a} position={[x, 0.5, z]} zIndexRange={[20, 0]}>
           <div className="world-label">
-            <button type="button" className={coins >= price ? 'primary' : ''} onClick={() => session.send({ type: 'buyArea', area: a })}>
+            <button type="button" data-size="sm" data-role={coins >= price ? 'go' : undefined} onClick={() => session.send({ type: 'buyArea', area: a })}>
               Buy land · {price} coins
             </button>
           </div>

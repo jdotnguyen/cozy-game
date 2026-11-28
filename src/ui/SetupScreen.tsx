@@ -66,7 +66,7 @@ export function SetupScreen({ onStart, onBack }: { onStart: (settings: WorldSett
               <legend>Map size</legend>
               <div className="segmented">
                 {SIZES.map((sz) => (
-                  <button key={sz.id} type="button" className={settings.size === sz.id ? 'on' : ''} aria-pressed={settings.size === sz.id} onClick={() => set({ size: sz.id })}>
+                  <button key={sz.id} type="button" data-role={settings.size === sz.id ? 'info' : undefined} aria-pressed={settings.size === sz.id} onClick={() => set({ size: sz.id })}>
                     {sz.label}
                   </button>
                 ))}
@@ -76,7 +76,7 @@ export function SetupScreen({ onStart, onBack }: { onStart: (settings: WorldSett
               <legend>Your mayor</legend>
               <div className="chips">
                 {PLAYER_CHARACTERS.map((c) => (
-                  <button key={c} type="button" className={settings.playerCharacter === c ? 'on' : ''} aria-pressed={settings.playerCharacter === c} onClick={() => set({ playerCharacter: c })}>
+                  <button key={c} type="button" data-role={settings.playerCharacter === c ? 'info' : undefined} aria-pressed={settings.playerCharacter === c} onClick={() => set({ playerCharacter: c })}>
                     {CHARACTER_LABELS[c]}
                   </button>
                 ))}
@@ -106,10 +106,10 @@ export function SetupScreen({ onStart, onBack }: { onStart: (settings: WorldSett
           </div>
         </div>
         <div className="row end">
-          <button type="button" className="ghost" onClick={onBack}>
+          <button type="button" data-role="ghost" onClick={onBack}>
             Back
           </button>
-          <button type="button" className="primary" onClick={() => onStart({ ...settings, townName: settings.townName.trim() || 'Cozy Town' })}>
+          <button type="button" data-role="go" data-size="lg" onClick={() => onStart({ ...settings, townName: settings.townName.trim() || 'Cozy Town' })}>
             Start town
           </button>
         </div>

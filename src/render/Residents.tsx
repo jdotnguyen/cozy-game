@@ -32,10 +32,10 @@ function ResidentBubble({ id }: { id: string }) {
   })
   if (!view.kind) return null
   return (
-    <Html position={[0, 1.75, 0]} zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
+    <Html position={[0, 1.75, 0]} zIndexRange={[15, 0]} className="world-passive">
       {view.kind === 'blocked' && (
         <div className="bubble" title={view.text}>
-          … <span style={{ fontWeight: 600, fontSize: 11 }}>{view.text}</span>
+          … <span className="why">{view.text}</span>
         </div>
       )}
       {view.kind === 'hum' && <div className="bubble">♪</div>}

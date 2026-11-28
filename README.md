@@ -62,7 +62,8 @@ The town's settings set the most visitors at once (0 turns them off) and the aut
 - `src/render/`: React Three Fiber scene that draws the simulation state.
 - `src/ui/`: React HUD, menus and panels.
 - `src/assets/`: the asset manifest (pack scales, curated models, footprints), the generated model catalog and the colour palette.
-- `src/dev/`: development-only tools (the asset browser).
+- `src/dev/`: development-only tools (the asset browser and the UI showcase).
+- `src/ui/theme/tokens.css` and `src/ui/kit/`: the UI design system. Tokens are the only place colours, type sizes, spacing and motion are defined; the kit holds the shared panel, tabs, chip, list row, toggle and counter.
 - `openspec/`: specs (`openspec/specs/`) and changes (`openspec/changes/`).
 
 ## Assets
@@ -77,6 +78,7 @@ With `npm run dev` running:
 
 - `http://localhost:5173/?assets`: search and preview every model, with its id and size in tiles.
 - `http://localhost:5173/?scene=lineup`: reference models from each pack side by side, for tuning scales (add `&x=`, `&z=` and `&vh=` to zoom in).
+- `http://localhost:5173/?ui`: the UI showcase, with the palette and contrast ratios, the type scale, every button role, size and state, and the shared primitives.
 
 ### Re-importing
 

@@ -11,6 +11,9 @@ import { seenTipsByTopic, useTips } from '../game/tips'
 import { itemIcon } from './icons'
 import { BAR_ICONS, claimText } from './progressLabels'
 import { LevelBadge } from './TownPanel'
+import { Counter } from './kit/Counter'
+import { Panel, useClosedAfterExit } from './kit/Panel'
+import { Tabs } from './kit/Tabs'
 
 const PHASE_ICON = { night: '🌙', dawn: '🌅', day: '☀️', dusk: '🌇' } as const
 
@@ -23,7 +26,7 @@ export function TopBar() {
   })
   return (
     <div className="topbar" role="status" aria-label="Town status">
-      <span className="stat" title="Coins">🪙 {coins}</span>
+      <Counter className="stat" value={coins} title="Coins">🪙 {coins}</Counter>
       <LevelBadge />
       <span className="stat" title="Time of day">{clock}</span>
     </div>
@@ -99,59 +102,69 @@ export function NotebookPanel() {
     session.setUi({ notebookOpen: next })
     session.send({ type: 'setNotebookHidden', hidden: !next })
   }
-  if (!open) {
-    return (
-      <button type="button" className="notebook-tab" onClick={() => toggle(true)} title="Mayor's Notebook (N)">
-        📓 Notebook
-      </button>
-    )
-  }
+  const showTab = useClosedAfterExit(open)
   return (
-    <aside className="side-panel" aria-label="Mayor's Notebook">
-      <h3>
-        📓 Mayor's Notebook
-        <button type="button" className="ghost" aria-label="Hide notebook" onClick={() => toggle(false)} style={{ padding: '0 8px' }}>
-          –
+    <>
+      {showTab && (
+        <button type="button" className="notebook-tab" data-sfx="open" onClick={() => toggle(true)} title="Mayor's Notebook (N)">
+          📓 Notebook
         </button>
-      </h3>
-      <div className="tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'goals'} className={tab === 'goals' ? 'on' : ''} onClick={() => session.setUi({ notebookTab: 'goals' })}>Goals</button>
-        <button type="button" role="tab" aria-selected={tab === 'guide'} className={tab === 'guide' ? 'on' : ''} onClick={() => session.setUi({ notebookTab: 'guide' })}>Guide</button>
-      </div>
-      {tab === 'goals' && (
-        <>
-          {allDone && <div className="goal done">All done. Your town runs itself! 🎉</div>}
-          {goals.map((g) => (
-            <div key={g.id} className={`goal ${g.done ? 'done' : ''} ${tracked === g.id ? 'tracked' : ''}`}>
-              <span>{g.done ? '✅' : '⬜'}</span>
-              <span title={BAR_NAMES[g.bar]}>{BAR_ICONS[g.bar]}</span>
-              <button
-                type="button"
-                className="goal-text"
-                aria-pressed={tracked === g.id}
-                title={tracked === g.id ? 'Stop tracking' : 'Track this goal'}
-                onClick={() => trackGoal(session, g.id)}
-              >
-                {tracked === g.id ? '📍 ' : ''}{g.text}
-              </button>
-              {g.done ? (
-                <button type="button" className="primary" onClick={() => session.send({ type: 'claimGoal', goalId: g.id })}>
-                  {claimText(g.reward, g.boost, g.bar)}
-                </button>
-              ) : (
-                <span className="progress">
-                  {g.progress}/{g.target}
-                </span>
-              )}
-            </div>
-          ))}
-        </>
       )}
-      {tab === 'guide' && <Guide seenCount={tips.seenCount} />}
-      <div className="key-help">
-        WASD move · E use · F manage · B build · J jobs · 1–8 pick slot · X drop · N notebook · T town · Esc pause
-      </div>
-    </aside>
+      <Panel
+        open={open}
+        as="aside"
+        className="side-panel"
+        aria-label="Mayor's Notebook"
+        title="📓 Mayor's Notebook"
+        actions={
+          <button type="button" data-role="ghost" data-size="sm" data-sfx="close" aria-label="Hide notebook" onClick={() => toggle(false)}>
+            –
+          </button>
+        }
+        bar={
+          <Tabs
+            label="Notebook"
+            value={tab}
+            onChange={(id) => session.setUi({ notebookTab: id })}
+            tabs={[{ id: 'goals', label: 'Goals' }, { id: 'guide', label: 'Guide' }]}
+          />
+        }
+      >
+        {tab === 'goals' && (
+          <div className="list-group">
+            {allDone && <div className="list-row goal" data-state="done">All done. Your town runs itself! 🎉</div>}
+            {goals.map((g) => (
+              <div key={g.id} className="list-row goal" data-state={tracked === g.id ? 'selected' : g.done ? 'reward' : undefined}>
+                <span>{g.done ? '✅' : '⬜'}</span>
+                <span title={BAR_NAMES[g.bar]}>{BAR_ICONS[g.bar]}</span>
+                <button
+                  type="button"
+                  className="goal-text"
+                  aria-pressed={tracked === g.id}
+                  title={tracked === g.id ? 'Stop tracking' : 'Track this goal'}
+                  onClick={() => trackGoal(session, g.id)}
+                >
+                  {tracked === g.id ? '📍 ' : ''}{g.text}
+                </button>
+                {g.done ? (
+                  <button type="button" data-role="reward" data-size="sm" onClick={() => session.send({ type: 'claimGoal', goalId: g.id })}>
+                    {claimText(g.reward, g.boost, g.bar)}
+                  </button>
+                ) : (
+                  <span className="progress">
+                    {g.progress}/{g.target}
+                  </span>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {tab === 'guide' && <Guide seenCount={tips.seenCount} />}
+        <div className="key-help">
+          WASD move · E use · F manage · B build · J jobs · 1–8 pick slot · X drop · N notebook · T town · Esc pause
+        </div>
+      </Panel>
+    </>
   )
 }
 
@@ -165,12 +178,16 @@ function Guide({ seenCount }: { seenCount: number }) {
       {groups.map((g) => (
         <section key={g.topic}>
           <h4>{g.topic}</h4>
-          {g.tips.map((t) => (
-            <div key={t.id} className="guide-tip">
-              <div>{t.text}</div>
-              <div className="muted" style={{ whiteSpace: 'pre-line' }}>{t.more}</div>
-            </div>
-          ))}
+          <div className="list-group">
+            {g.tips.map((t) => (
+              <div key={t.id} className="list-row guide-tip">
+                <div className="grow">
+                  <div>{t.text}</div>
+                  <div className="muted">{t.more}</div>
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
       ))}
     </div>
@@ -216,9 +233,8 @@ export function PauseMenu({ onExport, onQuit }: { onExport: () => void; onQuit: 
   }
   return (
     <div className="overlay" role="dialog" aria-label="Paused">
-      <div className="card pause col">
-        <h2>Paused</h2>
-        <button type="button" className="primary" onClick={() => session.setUi({ paused: false })}>
+      <Panel className="pause" title="Paused">
+        <button type="button" data-role="go" onClick={() => session.setUi({ paused: false })}>
           Resume
         </button>
         <button type="button" onClick={() => session.setUi({ settingsOpen: true })}>
@@ -233,10 +249,10 @@ export function PauseMenu({ onExport, onQuit }: { onExport: () => void; onQuit: 
         >
           {exported ? 'Saved a copy ✓' : 'Export save file'}
         </button>
-        <button type="button" className="ghost" onClick={onQuit}>
+        <button type="button" data-role="danger" onClick={onQuit}>
           Save and quit to title
         </button>
-      </div>
+      </Panel>
     </div>
   )
 }

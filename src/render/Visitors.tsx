@@ -105,7 +105,7 @@ export function Visitors() {
       ))}
       {bubbles.map((b) => (
         <group key={b.key} position={[b.x, 0, b.z]}>
-          <Html position={[0, 1.75, 0]} zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
+          <Html position={[0, 1.75, 0]} zIndexRange={[15, 0]} className="world-passive">
             <div className="bubble">{b.emoji}</div>
           </Html>
         </group>

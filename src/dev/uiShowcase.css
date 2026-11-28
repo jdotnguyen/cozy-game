@@ -1,0 +1,65 @@
+/* Layout for the dev-only UI showcase (?ui). Colours come from tokens; swatch classes only point at them. */
+.ui-showcase {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background: linear-gradient(var(--sky-1), var(--sky));
+  color: var(--ink);
+  font-family: var(--font);
+  padding: var(--space-5);
+}
+.ui-showcase > main { max-width: 1100px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-6); }
+.ui-showcase section { display: flex; flex-direction: column; gap: var(--space-3); }
+.ui-showcase h1, .ui-showcase h2 { margin: 0; }
+.ui-showcase h2 { font-size: var(--text-title); }
+.ui-showcase h3 { margin: 0; font-size: var(--text-heading); }
+
+.us-swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--space-3); }
+.us-swatch { background: var(--paper); border: 2px solid var(--line); border-radius: var(--radius-small); overflow: hidden; font-size: var(--text-small); }
+.us-swatch > .chipface { height: 48px; }
+.us-swatch > div:last-child { padding: var(--space-2); display: flex; flex-direction: column; }
+.us-swatch small { font-size: var(--text-small); color: var(--ink-soft); }
+
+.us-sw-paper { background: var(--paper); }
+.us-sw-paper-2 { background: var(--paper-2); }
+.us-sw-paper-3 { background: var(--paper-3); }
+.us-sw-line { background: var(--line); }
+.us-sw-ink { background: var(--ink); }
+.us-sw-ink-soft { background: var(--ink-soft); }
+.us-sw-neutral-face { background: var(--neutral-face); }
+.us-sw-neutral-lip { background: var(--neutral-lip); }
+.us-sw-neutral-label { background: var(--neutral-label); }
+.us-sw-go-face { background: var(--go-face); }
+.us-sw-go-lip { background: var(--go-lip); }
+.us-sw-go-label { background: var(--go-label); }
+.us-sw-danger-face { background: var(--danger-face); }
+.us-sw-danger-lip { background: var(--danger-lip); }
+.us-sw-danger-label { background: var(--danger-label); }
+.us-sw-reward-face { background: var(--reward-face); }
+.us-sw-reward-lip { background: var(--reward-lip); }
+.us-sw-reward-label { background: var(--reward-label); }
+.us-sw-info-face { background: var(--info-face); }
+.us-sw-info-lip { background: var(--info-lip); }
+.us-sw-info-label { background: var(--info-label); }
+
+.us-card { background: var(--paper); border-radius: var(--radius-panel); padding: var(--space-4); box-shadow: var(--shadow-soft); }
+.us-type { display: flex; align-items: baseline; gap: var(--space-4); }
+.us-type > small { flex: none; width: 190px; color: var(--ink-soft); font-size: var(--text-small); }
+.us-type-tiny { font-size: var(--text-tiny); }
+.us-type-small { font-size: var(--text-small); }
+.us-type-body { font-size: var(--text-body); }
+.us-type-heading { font-size: var(--text-heading); }
+.us-type-title { font-size: var(--text-title); }
+.us-type-display { font-size: var(--text-display); line-height: 1.1; }
+
+.us-btn-grid { display: grid; grid-template-columns: 90px repeat(5, 1fr); gap: var(--space-3); align-items: center; }
+.us-btn-grid > small { color: var(--ink-soft); font-size: var(--text-small); }
+.us-btn-grid > button { margin: 0; }
+.us-btn-group { display: flex; flex-direction: column; gap: var(--space-2); }
+
+.us-prims { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: var(--space-5); align-items: start; }
+.us-prims > div { display: flex; flex-direction: column; gap: var(--space-3); }
+.us-prims .panel { --panel-max: 340px; }
+.us-prims .panel.compact { --panel-max: none; }
+.us-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
+.us-label { display: flex; align-items: center; gap: var(--space-3); }

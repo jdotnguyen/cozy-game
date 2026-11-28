@@ -67,7 +67,7 @@ export function ItemPopups() {
   return (
     <group ref={group}>
       {popups.length > 0 && (
-        <Html position={[0, 1.5, 0]} zIndexRange={[18, 0]} style={{ pointerEvents: 'none' }}>
+        <Html position={[0, 1.5, 0]} zIndexRange={[18, 0]} className="world-passive">
           <div className="popups">
             {popups.map((p) => (
               <div key={`${p.id}:${p.qty}`} className={`popup ${p.qty > 0 ? 'gain' : 'loss'}`}>
@@ -128,7 +128,7 @@ export function InteractHint() {
   return (
     <group ref={group}>
       {h && (
-        <Html zIndexRange={[16, 0]} style={{ pointerEvents: 'none' }}>
+        <Html zIndexRange={[16, 0]} className="world-passive">
           <div className="interact-hint">
             <div className="title">{h.title}</div>
             {h.blurb && <div className="blurb">{h.blurb}</div>}

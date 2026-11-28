@@ -1,6 +1,8 @@
 // The Settings page: "This device" settings kept in the browser, and "This town" settings kept in
 // the town's save and changed through sim commands (settings spec; design.md, Decision 13).
 import { useState } from 'react'
+import { Panel } from './kit/Panel'
+import { Tabs } from './kit/Tabs'
 import { jsonEqual, useSession, useSimSelector } from '../game/hooks'
 import { resetTips, setShowTips, useTips } from '../game/tips'
 import { DEFAULT_PREFS, setPrefs, usePrefs, type Prefs } from '../game/settings'
@@ -31,11 +33,11 @@ function Row({ label, description, def, isDefault, onReset, children }: {
   label: string; description: string; def: string; isDefault: boolean; onReset: () => void; children: React.ReactNode
 }) {
   return (
-    <div className="setting">
+    <div className="list-row setting">
       <div className="head">
         <span className="grow">{label}</span>
         {children}
-        <button type="button" disabled={isDefault} title={`Reset to ${def}`} onClick={onReset}>Reset</button>
+        <button type="button" data-size="sm" disabled={isDefault} title={`Reset to ${def}`} onClick={onReset}>Reset</button>
       </div>
       <div className="desc">{description} Default: {def}.</div>
     </div>
@@ -58,19 +60,19 @@ export function TownSettingControls({ values, onChange, has }: {
     return (
       <>
         <input type="range" aria-label={d.label} min={d.min} max={d.max} step={d.step} value={v} onChange={(e) => onChange(d.key, Number(e.target.value))} />
-        <span style={{ minWidth: 40, textAlign: 'right' }}>{v}{d.unit}</span>
+        <span className="value">{v}{d.unit}</span>
       </>
     )
   }
   return (
-    <>
+    <div className="list-group">
       {TOWN_SETTINGS.filter((d) => !d.requires || has?.(d.requires)).map((d) => (
         <Row key={d.key} label={d.label} description={d.description} def={fmtDefault(d.default, d.kind === 'number' ? d.unit : '')}
           isDefault={d.get(values) === d.default} onReset={() => onChange(d.key, d.default)}>
           {control(d)}
         </Row>
       ))}
-    </>
+    </div>
   )
 }
 
@@ -79,12 +81,13 @@ function TipSettings() {
   const { show } = useTips()
   const [result, setResult] = useState<string | null>(null)
   return (
-    <div className="setting">
+    <div className="list-row setting">
       <div className="head">
         <span className="grow">Show tips</span>
         <input type="checkbox" aria-label="Show tips" checked={show} onChange={(e) => setShowTips(e.target.checked)} />
         <button
           type="button"
+          data-size="sm"
           onClick={() => {
             const n = resetTips()
             setResult(`${n} ${n === 1 ? 'tip' : 'tips'} reset`)
@@ -109,15 +112,24 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
     if (key === 'showNotebook') session.setUi({ notebookOpen: !!value })
   }
   return (
-    <div className="card settings col" role="dialog" aria-label="Settings">
-      <h2 style={{ margin: 0 }}>Settings</h2>
-      <div className="tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'device'} className={tab === 'device' ? 'on' : ''} onClick={() => setTab('device')}>This device</button>
-        <button type="button" role="tab" aria-selected={tab === 'town'} className={tab === 'town' ? 'on' : ''} onClick={() => setTab('town')}>This town</button>
-      </div>
+    <Panel
+      className="settings"
+      role="dialog"
+      aria-label="Settings"
+      title="Settings"
+      bar={
+        <Tabs
+          label="Settings"
+          value={tab}
+          onChange={setTab}
+          tabs={[{ id: 'device', label: 'This device' }, { id: 'town', label: 'This town' }]}
+        />
+      }
+    >
       {tab === 'device' ? (
         <>
-          <div className="desc" style={{ fontSize: 12 }}>Kept in this browser, for every town.</div>
+          <div className="muted">Kept in this browser, for every town.</div>
+          <div className="list-group">
           {DEVICE_SETTINGS.map((d) => {
             const v = prefs[d.key]
             const def = DEFAULT_PREFS[d.key]
@@ -127,7 +139,7 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
                 {d.kind === 'range' ? (
                   <>
                     <input type="range" aria-label={d.label} min={0} max={1} step={0.05} value={v as number} onChange={(e) => setPrefs({ [d.key]: Number(e.target.value) } as Partial<Prefs>)} />
-                    <span style={{ minWidth: 40, textAlign: 'right' }}>{pct(v as number)}</span>
+                    <span className="value">{pct(v as number)}</span>
                   </>
                 ) : (
                   <input type="checkbox" aria-label={d.label} checked={v as boolean} onChange={(e) => setPrefs({ [d.key]: e.target.checked } as Partial<Prefs>)} />
@@ -136,16 +148,17 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
             )
           })}
           <TipSettings />
+          </div>
         </>
       ) : (
         <>
-          <div className="desc" style={{ fontSize: 12 }}>Saved with this town, and kept in exported saves.</div>
+          <div className="muted">Saved with this town, and kept in exported saves.</div>
           <TownSettingControls values={town} onChange={setTown} has={(a) => abilities.includes(a)} />
         </>
       )}
       <div className="row end">
-        <button type="button" className="primary" onClick={onClose}>Done</button>
+        <button type="button" data-role="go" onClick={onClose}>Done</button>
       </div>
-    </div>
+    </Panel>
   )
 }

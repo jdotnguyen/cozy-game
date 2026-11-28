@@ -31,14 +31,15 @@ export function TownList({ onContinue }: { onContinue: (id: string) => void }) {
         <div className="town-list" aria-label="Saved towns">
           {towns.map((t) => (
             <div key={t.id} className="town-row">
-              <button type="button" className="name" onClick={() => onContinue(t.id)} title={`Seed ${t.seed} · ${t.size}`}>
-                ▶ {t.townName} <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>· day {t.day} · 🪙 {t.coins}</span>
+              <button type="button" className="name" data-role="info" data-size="lg" onClick={() => onContinue(t.id)} title={`Seed ${t.seed} · ${t.size}`}>
+                ▶ {t.townName} <span className="meta">· day {t.day} · 🪙 {t.coins}</span>
               </button>
               {confirming === t.id ? (
                 <>
                   <button
                     type="button"
-                    className="primary"
+                    data-role="danger"
+                    data-size="sm"
                     onClick={async () => {
                       await deleteTown(t.id)
                       setConfirming(null)
@@ -47,10 +48,10 @@ export function TownList({ onContinue }: { onContinue: (id: string) => void }) {
                   >
                     Delete forever
                   </button>
-                  <button type="button" onClick={() => setConfirming(null)}>Keep</button>
+                  <button type="button" data-size="sm" onClick={() => setConfirming(null)}>Keep</button>
                 </>
               ) : (
-                <button type="button" className="ghost" aria-label={`Delete ${t.townName}`} onClick={() => setConfirming(t.id)}>
+                <button type="button" data-role="danger" data-size="sm" aria-label={`Delete ${t.townName}`} onClick={() => setConfirming(t.id)}>
                   🗑
                 </button>
               )}
