@@ -40,7 +40,7 @@
 
 ## 3. Reward buildings and abilities
 
-- [ ] 3.1 Rewards and unlocks:
+- [x] 3.1 Rewards and unlocks:
   - Add `unlock: 'reward'`, the `building` tier-reward kind and `isBuildingUnlocked`.
   - Replace the nine "change 2" rows in `TIERS` with real rewards: abilities `eveningHours`, `autoSell` and `fasterRegrowth`, and the six buildings.
   - Use `isBuildingUnlocked` wherever placement or the menu checks unlocks.
@@ -51,7 +51,7 @@
   - a second shuttle stop is refused
   - those rows give no placeholder gift
   - a migrated town past Tourism 4 can place a shuttle stop
-- [ ] 3.2 Ship the remaining rewards:
+- [x] 3.2 Ship the remaining rewards:
   - family house (home for 3) and warehouse (48 slots, counted as storage)
   - faster regrowth (doubled stump growth on owned land only)
   - evening hours: `isWorkdayFor` with a lamp within 4 tiles, used by duty and the worker night check

@@ -1,7 +1,7 @@
 // Townsfolk: arrive along the road, keep a daily routine, and work at their workplace on their own
 // (workers spec; design.md, Decisions 6-7). Walking, reach and pathfinding are as in the slice.
 import { BUILDINGS } from '../buildings'
-import { idNum } from '../duty'
+import { idNum, isOpenFor } from '../duty'
 import { stat } from '../hooks'
 import { countItem } from '../inventory'
 import { approachTiles, findPath } from '../path'
@@ -285,7 +285,7 @@ function planForester(s: GameState, r: ResidentEntity, hut: BuildingEntity): Wor
 }
 
 export function plan(s: GameState, r: ResidentEntity): WorkerTask {
-  const work = isWorkday(s)
+  const work = isOpenFor(s, building(s, r.workplaceId))
   // A claimed delivery comes first; once the goods are in hand it is finished even after dusk.
   if (r.deliveryId) {
     const t = continueDelivery(s, r, work)
@@ -489,7 +489,7 @@ export function tickResident(s: GameState, r: ResidentEntity, ctx: SimContext): 
       return
     case 'idle':
       // Dusk interrupts waiting so everyone heads home on time.
-      if (--t.wait <= 0 || crossedTime(s, TUNING.duskAt)) r.task = plan(s, r)
+      if (--t.wait <= 0 || crossedTime(s, TUNING.duskAt) || crossedTime(s, TUNING.duskAt + TUNING.eveningHours)) r.task = plan(s, r)
       return
     case 'home':
       if (isWorkday(s)) {

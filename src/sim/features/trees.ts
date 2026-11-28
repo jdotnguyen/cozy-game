@@ -104,9 +104,12 @@ export function someoneOnTile(s: GameState, x: number, z: number): boolean {
 
 // Growth: stumps regrow (showing a sapling stage part-way), planted saplings mature.
 system(30, (s) => {
+  const fast = hasAbility(s, 'fasterRegrowth')
   for (const e of Object.values(s.entities)) {
     if (e.kind !== 'tree' || e.stage === 'tree') continue
     if (e.grow > 0) e.grow--
+    // A felled tree's stump (not a planted sapling) on the town's land, with Faster regrowth.
+    if (e.grow > 0 && e.growTotal === TUNING.stumpRegrowTicks && fast && isOwned(s, e.x, e.z)) e.grow--
     if (e.stage === 'stump' && e.grow <= e.growTotal * (1 - TUNING.stumpSaplingStageAt)) e.stage = 'sapling'
     // A grown tree blocks its tile, so it waits until nobody is standing on it (or they'd be stuck).
     if (e.grow <= 0 && !someoneOnTile(s, e.x, e.z)) {
