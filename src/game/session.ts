@@ -33,6 +33,8 @@ export interface UiState {
   townOpen: boolean
   /** Which Notebook tab is showing. */
   notebookTab: 'goals' | 'guide'
+  /** The Invite friends panel is showing. */
+  inviteOpen: boolean
 }
 
 /** A command without the player id (the session fills in the local player). */
@@ -144,7 +146,7 @@ export function createSession(state: GameState, opts: SessionOptions = {}): Sess
     view: { avatar: null, target: { x: state.map.spawnX + 0.5, z: state.map.spawnZ + 0.5 }, viewHeight: 14, pan: null, panInput: { x: 0, y: 0 } },
     alpha: 0,
     ui: { mode: { kind: 'play' }, panel: null, panelAnywhere: false, paused: false, settingsOpen: false, notebookOpen: !state.settings.notebookHidden, jobsOpen: false, notices: [],
-      tracked: null, townOpen: false, notebookTab: 'goals' },
+      tracked: null, townOpen: false, notebookTab: 'goals', inviteOpen: false },
     send(cmd) {
       sim.submit({ ...cmd, playerId: cmd.playerId ?? session.playerId } as Command)
       if (runner.paused && APPLY_WHILE_PAUSED.has(cmd.type)) sim.flush() // the Settings page, without advancing time

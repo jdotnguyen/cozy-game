@@ -2,7 +2,8 @@ import { useFrame } from '@react-three/fiber'
 import { useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { ModelId } from '../assets/manifest'
-import { useSession } from '../game/hooks'
+import { Html } from '@react-three/drei'
+import { jsonEqual, useRoster, useSession, useSimSelector } from '../game/hooks'
 import type { GameState, ItemKind } from '../sim'
 import { CarriedItem } from './CarriedItem'
 import { useModelGltf, useModelInstance } from './models'
@@ -116,27 +117,45 @@ export function AnimatedCharacter({ model, read, local = false, onHead = false, 
   )
 }
 
-/** The local (and later remote) player avatars. */
+/** A player's name over their head, in their roster colour. Shown for others only, while more than one is in town. */
+function NameTag({ id }: { id: string }) {
+  const roster = useRoster()
+  const entry = roster.find((r) => r.id === id)
+  if (!entry || roster.length < 2) return null
+  return (
+    <Html position={[0, 1.6, 0]} zIndexRange={[14, 0]} className="world-passive">
+      <div className="name-tag" data-colour={entry.colour}>
+        {entry.name}
+      </div>
+    </Html>
+  )
+}
+
+/** The local and the other present players' avatars; away players are not drawn. */
 export function Players() {
   const session = useSession()
-  const ids = Object.keys(session.state().players)
+  const present = useSimSelector(
+    (s) =>
+      Object.values(s.players)
+        .filter((p) => !p.away)
+        .map((p) => ({ id: p.id, character: p.character })),
+    jsonEqual,
+  )
   return (
     <>
-      {ids.map((id) => {
-        const p = session.state().players[id]
-        if (!p) return null
-        return (
-          <AnimatedCharacter
-            key={id}
-            model={p.character as ModelId}
-            local={id === session.playerId}
-            read={(s) => {
-              const pl = s.players[id]
-              return pl ? { x: pl.x, z: pl.z, facing: pl.facing, moving: pl.moving, acting: pl.acting > 0, carried: pl.backpack.some(Boolean) ? pl.carried : null } : null
-            }}
-          />
-        )
-      })}
+      {present.map(({ id, character }) => (
+        <AnimatedCharacter
+          key={id}
+          model={character as ModelId}
+          local={id === session.playerId}
+          read={(s) => {
+            const pl = s.players[id]
+            return pl && !pl.away ? { x: pl.x, z: pl.z, facing: pl.facing, moving: pl.moving, acting: pl.acting > 0, carried: pl.backpack.some(Boolean) ? pl.carried : null } : null
+          }}
+        >
+          {id !== session.playerId && <NameTag id={id} />}
+        </AnimatedCharacter>
+      ))}
     </>
   )
 }

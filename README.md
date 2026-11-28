@@ -56,6 +56,15 @@ Visitors arrive by day along the road, walk to the Town Square and shop at staff
 
 The town's settings set the most visitors at once (0 turns them off) and the auto-sell keep level. Press E at a field, bakery or workshop to put its ingredients in and take out what is ready.
 
+## Playing with friends
+
+Up to three friends can join your town.
+
+- **Host:** press Esc, choose Invite friends, enter your name and Open room, then share the six-letter code. The code stays in the top bar while the room is open. Stop inviting closes the room.
+- **Guest:** on the title screen choose Join a friend, enter the code, a name and a character.
+
+Connecting uses the free public PeerJS broker to introduce your browsers, then a direct browser-to-browser link carries the game. There is no relay server, so some strict networks (some school, work or mobile connections) can't connect. The host's device holds the save; guests don't save anything, and the town stops when the host leaves. Players can see each other's IP addresses over the direct link, so share room codes only with friends.
+
 ## Project layout
 
 - `src/sim/`: the headless, deterministic game simulation. It is the only place game rules live, and it changes state only through commands. The town economy lives in `features/workplaces.ts`, `features/deliveries.ts` and `features/workers.ts`, production chains in `features/recipes.ts`, and visitors in `features/visitors.ts` and `gateways.ts`; old saves are upgraded by `migrate.ts`.

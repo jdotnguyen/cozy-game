@@ -197,6 +197,16 @@ input:focus-visible { outline: none; border-color: var(--info-face); box-shadow:
 .world-label .close { float: right; margin-left: var(--space-2); }
 .world-label .who { display: flex; gap: var(--space-2); align-items: center; }
 .world-passive { pointer-events: none; }
+/* Another player's name over their head, in their roster colour. */
+.name-tag {
+  transform: translate(-50%, -100%); white-space: nowrap; padding: 0 var(--space-3); min-height: 24px; display: inline-flex; align-items: center;
+  border-radius: var(--radius-pill); box-shadow: var(--shadow-soft); font-size: var(--text-small); font-weight: var(--weight-heading);
+  background: var(--paper); color: var(--ink);
+}
+.name-tag[data-colour='reward'] { background: var(--reward-face); color: var(--reward-label); }
+.name-tag[data-colour='info'] { background: var(--info-face); color: var(--info-label); }
+.name-tag[data-colour='danger'] { background: var(--danger-face); color: var(--danger-label); }
+.name-tag[data-colour='go'] { background: var(--go-face); color: var(--go-label); }
 .bubble { background: var(--paper); border-radius: var(--radius-button); padding: var(--space-1) var(--space-3); font-weight: var(--weight-heading); box-shadow: var(--shadow-soft); white-space: nowrap; transform: translate(-50%, -100%); font-size: var(--text-small); }
 .bubble .why { font-weight: var(--weight-button); }
 /* Beside the mayor's head (right), so they never cover the hint card above the target. */
@@ -305,3 +315,15 @@ input:focus-visible { outline: none; border-color: var(--info-face); box-shadow:
 @keyframes celebrate-in { from { opacity: 0; transform: translateY(calc(-8px * var(--motion))) scale(var(--pop-from)); } to { opacity: 1; transform: none; } }
 @keyframes celebrate-tier { from { opacity: 0; transform: translateX(-50%) translateY(calc(-8px * var(--motion))) scale(var(--pop-from)); } to { opacity: 1; transform: translateX(-50%); } }
 @keyframes celebrate-level { 0% { opacity: 0; transform: translateX(-50%) scale(var(--pop-from)); } 8% { opacity: 1; transform: translateX(-50%) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
+
+/* Join screen and invite panel (online-coop). */
+.join-card { box-sizing: border-box; width: 420px; max-width: calc(100vw - 32px); max-height: calc(100vh - 32px); overflow: auto; }
+.join-card h1 { margin: 0 0 var(--space-4); }
+.code-input { text-transform: uppercase; letter-spacing: 4px; }
+.invite { --panel-pad: var(--space-5); --panel-origin: 50% 50%; min-width: 320px; max-width: calc(100vw - 32px); }
+.invite .panel-body { gap: var(--space-3); }
+.invite-code { font-size: var(--text-display); font-weight: var(--weight-heading); letter-spacing: 6px; text-align: center; padding: var(--space-3) 0; border-radius: var(--radius-small); background: var(--paper-3); }
+.invite .row { margin-top: 0; }
+.who-list { display: flex; flex-direction: column; gap: var(--space-2); }
+.who-list .list-row { justify-content: space-between; }
+.topbar .invite-chip { letter-spacing: 1px; }

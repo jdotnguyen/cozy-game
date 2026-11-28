@@ -74,5 +74,23 @@ button.build-item.poor:focus-visible { box-shadow: var(--focus-ring); }
   font-weight: var(--weight-heading);
   color: var(--reward-label);
 }
+/* A player's arrow: their roster colour, their initial kept upright, and a small pointer past the rim. */
+.edge-arrow .edge-label { transform: rotate(var(--counter)); }
+.edge-arrow[data-colour]::after {
+  content: '➤';
+  position: absolute;
+  left: 100%;
+  top: 50%;
+  margin-left: -2px;
+  transform: translateY(-50%);
+  font-size: var(--text-small);
+  color: var(--arrow-lip);
+}
+.edge-arrow[data-colour='reward'] { --arrow-face: var(--reward-face); --arrow-lip: var(--reward-lip); --arrow-label: var(--reward-label); }
+.edge-arrow[data-colour='info'] { --arrow-face: var(--info-face); --arrow-lip: var(--info-lip); --arrow-label: var(--info-label); }
+.edge-arrow[data-colour='danger'] { --arrow-face: var(--danger-face); --arrow-lip: var(--danger-lip); --arrow-label: var(--danger-label); }
+.edge-arrow[data-colour='go'] { --arrow-face: var(--go-face); --arrow-lip: var(--go-lip); --arrow-label: var(--go-label); }
+.edge-arrow[data-colour]::before { background: var(--arrow-face); border-color: var(--arrow-lip); }
+.edge-arrow[data-colour] span { color: var(--arrow-label); }
 
 .job-name { padding: 0 var(--space-2); }

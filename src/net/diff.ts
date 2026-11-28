@@ -7,6 +7,10 @@ import type { GameState } from '../sim/types'
 const round = (_k: string, v: unknown) => (typeof v === 'number' && !Number.isInteger(v) ? Math.round(v * 1000) / 1000 : v)
 export const toText = (v: unknown): string => JSON.stringify(v, round)
 
+/** Things that walk get rounded positions; everything else is cheaper without the replacer (most entities are trees). */
+const MOVING = new Set(['resident', 'visitor'])
+const entityText = (e: unknown): string => (MOVING.has((e as { kind?: string }).kind ?? '') ? toText(e) : JSON.stringify(e))
+
 /** Arrays sent tile by tile. */
 const ARRAYS = [
   ['map', 'terrain'],
@@ -63,17 +67,17 @@ export function createDiffer(s: GameState) {
     plrs = new Map()
     arrays = new Map()
     for (const key of Object.keys(st)) if (!SKIP.has(key)) top.set(key, toText(topValue(st, key)))
-    for (const [id, e] of Object.entries(st.entities)) ents.set(id, toText(e))
+    for (const [id, e] of Object.entries(st.entities)) ents.set(id, entityText(e))
     for (const [id, p] of Object.entries(st.players)) plrs.set(id, toText(p))
     for (const a of ARRAYS) arrays.set(`${a[0]}.${a[1]}`, arrayOf(st, a).slice())
   }
   reset(s)
 
   /** Diff one keyed collection, returning "id":text pairs (text is already JSON). */
-  function keyed(now: Record<string, unknown>, cache: Map<string, string>): string[] {
+  function keyed(now: Record<string, unknown>, cache: Map<string, string>, text0: (v: unknown) => string): string[] {
     const out: string[] = []
     for (const [id, v] of Object.entries(now)) {
-      const text = toText(v)
+      const text = text0(v)
       if (cache.get(id) !== text) {
         cache.set(id, text)
         out.push(`${JSON.stringify(id)}:${text}`)
@@ -103,9 +107,9 @@ export function createDiffer(s: GameState) {
         }
       }
       if (topParts.length) parts.push(`"top":{${topParts.join(',')}}`)
-      const e = keyed(st.entities, ents)
+      const e = keyed(st.entities, ents, entityText)
       if (e.length) parts.push(`"ents":{${e.join(',')}}`)
-      const p = keyed(st.players, plrs)
+      const p = keyed(st.players, plrs, toText)
       if (p.length) parts.push(`"plrs":{${p.join(',')}}`)
       const idxParts: string[] = []
       for (const a of ARRAYS) {

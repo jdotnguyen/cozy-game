@@ -10,8 +10,13 @@ export function EdgeArrows() {
   return (
     <div className="edge-arrows" aria-hidden="true">
       {arrows.map((a) => (
-        <div key={a.id} className="edge-arrow" style={{ '--x': `${a.x}px`, '--y': `${a.y}px`, '--angle': `${a.angle}rad` } as CSSProperties}>
-          <span>➤</span>
+        <div
+          key={a.id}
+          className="edge-arrow"
+          data-colour={a.colour}
+          style={{ '--x': `${a.x}px`, '--y': `${a.y}px`, '--angle': `${a.angle}rad`, '--counter': `${-a.angle}rad` } as CSSProperties}
+        >
+          {a.label ? <span className="edge-label">{a.label}</span> : <span>➤</span>}
         </div>
       ))}
     </div>

@@ -13,6 +13,22 @@ const SIZES: { id: MapSize; label: string }[] = [
   { id: 'large', label: 'Large' },
 ]
 
+/** Pick one of the player characters; shared by the new-town and join screens. */
+export function CharacterChooser({ legend, value, onChange }: { legend: string; value: string; onChange: (character: string) => void }) {
+  return (
+    <fieldset className="field">
+      <legend>{legend}</legend>
+      <div className="chips">
+        {PLAYER_CHARACTERS.map((c) => (
+          <button key={c} type="button" data-role={value === c ? 'info' : undefined} aria-pressed={value === c} onClick={() => onChange(c)}>
+            {CHARACTER_LABELS[c]}
+          </button>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
 export function SetupScreen({ onStart, onBack }: { onStart: (settings: WorldSettings) => void; onBack: () => void }) {
   const [settings, setSettings] = useState<WorldSettings>(() => ({ ...defaultSettings(randomSeed()), starterTown: true }))
   const [seedText, setSeedText] = useState(settings.seed)
@@ -72,16 +88,7 @@ export function SetupScreen({ onStart, onBack }: { onStart: (settings: WorldSett
                 ))}
               </div>
             </fieldset>
-            <fieldset className="field">
-              <legend>Your mayor</legend>
-              <div className="chips">
-                {PLAYER_CHARACTERS.map((c) => (
-                  <button key={c} type="button" data-role={settings.playerCharacter === c ? 'info' : undefined} aria-pressed={settings.playerCharacter === c} onClick={() => set({ playerCharacter: c })}>
-                    {CHARACTER_LABELS[c]}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
+            <CharacterChooser legend="Your mayor" value={settings.playerCharacter} onChange={(c) => set({ playerCharacter: c })} />
             <label className="check">
               <input type="checkbox" checked={settings.starterTown} onChange={(e) => set({ starterTown: e.target.checked })} />
               Start with a small town

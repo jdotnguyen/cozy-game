@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import tokensCss from '../ui/theme/tokens.css?raw'
 import { BUTTON_ROLES, parseTokens, roleContrasts } from '../ui/theme/contrast'
+import { InviteCard } from '../ui/InvitePanel'
 import { Counter } from '../ui/kit/Counter'
 import { Panel } from '../ui/kit/Panel'
 import { Tabs } from '../ui/kit/Tabs'
@@ -39,6 +40,7 @@ export default function UiShowcase() {
   const [tab, setTab] = useState<(typeof TABS)[number]['id']>('one')
   const [coins, setCoins] = useState(10)
   const [popOpen, setPopOpen] = useState(true)
+  const [inviteName, setInviteName] = useState('Mayor')
   const [toggles, setToggles] = useState({ a: true, b: false })
 
   return (
@@ -175,6 +177,23 @@ export default function UiShowcase() {
                 <span>Toggle me with the button above.</span>
               </Panel>
             </div>
+          </div>
+        </section>
+
+        <section>
+          <h2>Co-op</h2>
+          <h3>Name tags</h3>
+          <div className="us-card us-row">
+            {(['reward', 'info', 'danger', 'go'] as const).map((c) => (
+              <div key={c} className="name-tag us-name-tag" data-colour={c}>
+                {c === 'reward' ? 'Sam' : c === 'info' ? 'Robin' : c === 'danger' ? 'Alex' : 'Jo'}
+              </div>
+            ))}
+          </div>
+          <h3>Invite panel</h3>
+          <div className="us-prims">
+            <InviteCard code={null} name={inviteName} onName={setInviteName} busy={false} error="Couldn’t open a room right now. Try again in a minute." joined={0} onOpen={() => {}} onStop={() => {}} onClose={() => {}} />
+            <InviteCard code="KQMZRT" name={inviteName} onName={setInviteName} busy={false} error={null} joined={2} onOpen={() => {}} onStop={() => {}} onClose={() => {}} />
           </div>
         </section>
       </main>

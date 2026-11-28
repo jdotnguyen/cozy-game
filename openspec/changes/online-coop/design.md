@@ -53,7 +53,7 @@ See proposal.md for why, and `specs/` for the behaviour. What exists today:
   - entities and players by id, compared by their `JSON.stringify` text;
   - each other top-level key by its text, except the map arrays;
   - the three map arrays and `land.owned` element by element, sent as changed indices.
-- **Sending.** Patches go to every guest with `set` and `del` lists. Positions are rounded to 0.01 to save bandwidth. The guest copy is only shown, never simulated, so rounding is harmless.
+- **Sending.** Patches go to every guest with `set` and `del` lists. Players', residents' and visitors' fractional numbers are rounded to 3 decimals to save bandwidth. Static entities skip the rounding, because the rounding pass made stringifying slow (see notes.md). The guest copy is only shown, never simulated, so rounding is harmless.
 - **Alternative: send the whole state each time.** Rejected: about 2.6 MB/s per guest.
 - **Alternative: track changes inside the sim with dirty flags.** Rejected for now because it touches every system in `src/sim`.
   - The diff cost is measured in task 9.2.
@@ -121,6 +121,8 @@ See proposal.md for why, and `specs/` for the behaviour. What exists today:
 - **One `Session` type.** A `mode` field and a `net` handle tell the UI which menu items to show.
 - **`pumpEvents` and tips.** `pumpEvents` compares against `session.playerId`. `tipEvents` uses the same per-player filter as audio's `cuesFor`.
 - **Pause.** `setUi({ paused })` pauses the runner only in solo mode, or in host mode with no guests. When a guest joins a paused host, the town unpauses.
+- **Host in a background tab.** Browsers stop animation frames in hidden tabs, which would freeze every guest's game. While hosting, a tiny Web Worker timer (50 ms) drives `runner.advance` and `pumpEvents` whenever `document.hidden` is true. Worker timers aren't throttled the way page timers are. Found during implementation.
+- **Robust commands.** The sim catches a command handler that throws and turns it into a rejection, so one malformed guest command can't stop the host's town. The protocol checks make this a last line of defence.
 - **Notebook.** On a guest, N toggles `ui.notebookOpen` only, with no `setNotebookHidden` command.
 
 ### 7. Guest's own walking is predicted

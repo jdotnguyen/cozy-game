@@ -1,10 +1,12 @@
-import { lazy, Suspense, useCallback, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useState } from 'react'
 import { downloadSave, loadTown, newTownId, saveTown } from './game/saves'
 import type { Session } from './game/session'
+import type { GuestGame } from './net/coop'
 import { LineupScene } from './render/LineupScene'
 import { newGame, type GameState } from './sim'
 import { CreditsScreen } from './ui/CreditsScreen'
 import { GameView } from './ui/GameView'
+import { JoinScreen } from './ui/JoinScreen'
 import { SetupScreen } from './ui/SetupScreen'
 import { TitleScreen } from './ui/TitleScreen'
 import { TownList } from './ui/TownList'
@@ -20,6 +22,8 @@ type Screen =
   | { id: 'title'; error?: string }
   | { id: 'setup' }
   | { id: 'game'; townId: string; state: GameState; fresh?: boolean }
+  | { id: 'join' }
+  | { id: 'guest'; game: GuestGame }
   | { id: 'credits' }
 
 /** Autosave every 60 seconds of simulation time and whenever the page is hidden (save-game spec). */
@@ -51,6 +55,19 @@ export function App() {
     [townId],
   )
 
+  // A guest's game ends when the host closes the town, removes them or they leave: back to the title, with the reason.
+  const guestGame = screen.id === 'guest' ? screen.game : null
+  useEffect(() => {
+    if (!guestGame) return
+    let active = true
+    guestGame.link.onEnd((message) => {
+      if (active) setScreen(message ? { id: 'title', error: message } : { id: 'title' })
+    })
+    return () => {
+      active = false
+    }
+  }, [guestGame])
+
   if (import.meta.env.DEV && params.get('scene') === 'lineup') return <LineupScene />
   if (AssetBrowser && params.has('assets')) {
     return (
@@ -70,7 +87,7 @@ export function App() {
   switch (screen.id) {
     case 'title':
       return (
-        <TitleScreen onNew={() => setScreen({ id: 'setup' })} onCredits={() => setScreen({ id: 'credits' })}>
+        <TitleScreen onNew={() => setScreen({ id: 'setup' })} onJoin={() => setScreen({ id: 'join' })} onCredits={() => setScreen({ id: 'credits' })}>
           <TownList
             onContinue={async (id) => {
               try {
@@ -85,6 +102,11 @@ export function App() {
       )
     case 'setup':
       return <SetupScreen onBack={() => setScreen({ id: 'title' })} onStart={(settings) => setScreen({ id: 'game', townId: newTownId(), state: newGame(settings), fresh: true })} />
+    case 'join':
+      return <JoinScreen onBack={() => setScreen({ id: 'title' })} onJoined={(game) => setScreen({ id: 'guest', game })} />
+    case 'guest':
+      // The guest plays in the host's town: no save slot, no autosave, no export.
+      return <GameView key="guest" initial={screen.game.session.state()} session={screen.game.session} onQuit={() => screen.game.link.close()} />
     case 'game':
       return (
         <GameView
