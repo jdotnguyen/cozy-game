@@ -25,8 +25,8 @@
 
 ## 4. Integration
 
-- [ ] 4.1 Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`, and verify that all pass.
-- [ ] 4.2 In the browser, start new towns for seeds that give each layout: MEADOW-0 (Lane), MEADOW-1 (Street) and MEADOW-5 (Courtyard). Then paint an L and a 2-wide lane, and remove a tile from the middle of a lane. Verify with screenshots that kerbs are unbroken, absent where a path meets the road or square, and update when a tile is removed, and that the console shows no errors.
+- [x] 4.1 Run `npm run typecheck`, `npm run lint`, `npm test` and `npm run build`, and verify that all pass.
+- [x] 4.2 In the browser, start new towns for seeds that give each layout: MEADOW-0 (Lane), MEADOW-1 (Street) and MEADOW-5 (Courtyard). Then paint an L and a 2-wide lane, and remove a tile from the middle of a lane. Verify with screenshots that kerbs are unbroken, absent where a path meets the road or square, and update when a tile is removed, and that the console shows no errors.
 
 ## Workflow follow-up
 
