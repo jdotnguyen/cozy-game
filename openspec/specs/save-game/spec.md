@@ -27,12 +27,18 @@ A save SHALL contain everything needed to restore the town exactly:
 - players and backpacks
 - coins, requests, Notebook progress and time of day
 - the town bars, tiers rewarded, level and stars
+- recipe workplaces' chosen recipes and progress
+- visitors in town, what they want and have bought, and when the next ones arrive
 
 Each save SHALL carry a format version number.
 
 #### Scenario: Round trip
 - **WHEN** a town is saved and then loaded
 - **THEN** the loaded state equals the saved state
+
+#### Scenario: Visitors saved
+- **WHEN** a town is saved while 3 visitors are shopping, then loaded
+- **THEN** the same 3 visitors carry on from where they were
 
 ### Requirement: Multiple towns
 The title screen SHALL list saved towns. From the list the player SHALL be able to continue a town, start a new one or delete one. Deleting SHALL require confirmation.
@@ -92,3 +98,21 @@ A safety copy of the version 2 text SHALL be kept, as for version 1.
 #### Scenario: Version 1 towns
 - **WHEN** a version 1 save is loaded
 - **THEN** it is upgraded to version 2 and then to version 3 in one load
+
+### Requirement: Upgrading version 3 towns
+Upgrading a version 3 save SHALL:
+- keep everything the town has
+- add no visitors yet, and schedule the first arrivals
+- give the new town settings their defaults
+- tick the visitor-menu items on every stall, except birdhouses, which the player may be keeping in storage
+- make available at once the reward buildings and abilities of tiers the town has already reached, with no gifts or celebrations
+
+A safety copy of the version 3 text SHALL be kept, as for earlier versions.
+
+#### Scenario: Upgrade a starter town
+- **WHEN** a version 3 starter town is loaded
+- **THEN** it opens with its buildings, residents and coins unchanged, its stall ticks bread, and visitors begin to arrive in the morning
+
+#### Scenario: Older versions
+- **WHEN** a version 1 or 2 save is loaded
+- **THEN** it is upgraded step by step to version 4 in one load
