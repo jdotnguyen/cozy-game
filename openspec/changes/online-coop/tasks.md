@@ -25,20 +25,20 @@ Slices marked [UI] go to the `implementer` agent. Everything else stays in the m
 
 ## 4. Transport
 
-- [ ] 4.1 Define the `Transport` interface and `src/net/loopback.ts` (an in-memory pair with optional delay and drop). Verify with tests for message order and close.
-- [ ] 4.2 Add `peerjs` (pinned) and `src/net/peerTransport.ts`, which hosts at `cozy-town-v1-<CODE>`, retries on "id taken", joins with a 15 s timeout, and maps broker errors to the spec messages. Verify that typecheck and build pass and that the bundle loads PeerJS only on a code path for Invite or Join (a dynamic import). Check the bundle report.
-- [ ] 4.3 Add the 2 s ping, 10 s liveness timeout and `pagehide` goodbyes. Verify with loopback tests using fake timers: a silent peer is dropped after 10 s.
+- [x] 4.1 Define the `Transport` interface and `src/net/loopback.ts` (an in-memory pair with optional delay and drop). Verify with tests for message order and close.
+- [x] 4.2 Add `peerjs` (pinned) and `src/net/peerTransport.ts`, which hosts at `cozy-town-v1-<CODE>`, retries on "id taken", joins with a 15 s timeout, and maps broker errors to the spec messages. Verify that typecheck and build pass and that the bundle loads PeerJS only on a code path for Invite or Join (a dynamic import). Check the bundle report.
+- [x] 4.3 Add the 2 s ping, 10 s liveness timeout and `pagehide` goodbyes. Verify with loopback tests using fake timers: a silent peer is dropped after 10 s.
 
 ## 5. Host relay
 
-- [ ] 5.1 `src/net/host.ts`: the handshake (`hello` → full/version/removed checks → `playerJoin` → `welcome` and snapshot), the roster and colours, the command relay with a forced `playerId`, and reach tolerance for guests. Verify with loopback tests for "Join by code", "Town is full", the version mismatch, and "Guest cannot act as someone else".
-- [ ] 5.2 Build patches every 2 ticks with per-player event routing. Add remove guest (`kicked` plus a removed key for this room) and Stop inviting (`closed`). Verify with loopback tests for "Rejection shown to the guest", "Remove a guest" and "Stop inviting".
+- [x] 5.1 `src/net/host.ts`: the handshake (`hello` → full/version/removed checks → `playerJoin` → `welcome` and snapshot), the roster and colours, the command relay with a forced `playerId`, and reach tolerance for guests. Verify with loopback tests for "Join by code", "Town is full", the version mismatch, and "Guest cannot act as someone else".
+- [x] 5.2 Build patches every 2 ticks with per-player event routing. Add remove guest (`kicked` plus a removed key for this room) and Stop inviting (`closed`). Verify with loopback tests for "Rejection shown to the guest", "Remove a guest" and "Stop inviting".
 
 ## 6. Guest session
 
-- [ ] 6.1 `src/net/guest.ts`: `createGuestSession` (snapshot then patches into a local copy, the mirror clock, event replay, and `send` to `cmd`), with the same shape as `Session`. Verify with a loopback test: a host chops a tree, and the guest's copy shows it felled with a `treeFelled` event in the next patch.
-- [ ] 6.2 Predict the guest's own walking (local movement step, blend toward the host's position, snap over 2 tiles). Verify with a loopback test at 150 ms delay: after W is held for 1 s, the guest's shown position stays within 0.3 tiles of the host's final position with no snap.
-- [ ] 6.3 Drop-out paths: the guest leaves, the guest goes silent, and the host closes. Verify with loopback tests for "Rejoin keeps the backpack", "Lost connection" and "Host closes the tab" (the guest gets the closed reason).
+- [x] 6.1 `src/net/guest.ts`: `createGuestSession` (snapshot then patches into a local copy, the mirror clock, event replay, and `send` to `cmd`), with the same shape as `Session`. Verify with a loopback test: a host chops a tree, and the guest's copy shows it felled with a `treeFelled` event in the next patch.
+- [x] 6.2 Predict the guest's own walking (local movement step, blend toward the host's position, snap over 2 tiles). Verify with a loopback test at 150 ms delay: after W is held for 1 s, the guest's shown position stays within 0.3 tiles of the host's final position with no snap.
+- [x] 6.3 Drop-out paths: the guest leaves, the guest goes silent, and the host closes. Verify with loopback tests for "Rejoin keeps the backpack", "Lost connection" and "Host closes the tab" (the guest gets the closed reason).
 
 ## 7. Rendering and presence [UI]
 

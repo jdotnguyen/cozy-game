@@ -9,10 +9,16 @@ async function pipe(bytes: Uint8Array, stream: CompressionStream | Decompression
   return new Uint8Array(await out.arrayBuffer())
 }
 
-/** The state as gzip-compressed chunks of at most CHUNK_BYTES. */
-export async function encodeSnapshot(s: GameState): Promise<Uint8Array[]> {
+/** The state's text, taken at once (the town keeps changing while it compresses). */
+export function snapshotText(s: GameState): string {
   const { rng: _rng, ...rest } = s
-  const gz = await pipe(new TextEncoder().encode(JSON.stringify(rest)), new CompressionStream('gzip'))
+  return JSON.stringify(rest)
+}
+
+/** The state as gzip-compressed chunks of at most CHUNK_BYTES. */
+export async function encodeSnapshot(s: GameState | string): Promise<Uint8Array[]> {
+  const text = typeof s === 'string' ? s : snapshotText(s)
+  const gz = await pipe(new TextEncoder().encode(text), new CompressionStream('gzip'))
   const chunks: Uint8Array[] = []
   for (let i = 0; i < gz.length; i += CHUNK_BYTES) chunks.push(gz.slice(i, i + CHUNK_BYTES))
   return chunks
