@@ -46,11 +46,15 @@ All models SHALL be placed on one shared tile grid, using a scale factor per pac
 - **THEN** the stall's body covers two by two tiles and stands taller than a character, the boat is two to three tiles long, and the track is one tile wide
 
 ### Requirement: Assembled production buildings
-The sawmill, carpentry bench, market stall and storage shed SHALL be small structures assembled from kit pieces (for example a workbench under a timber frame, or a stall with awnings and parasols), not industrial factory models.
+The sawmill, carpentry bench, market stall, storage shed, forester's hut, courier post and Town Square SHALL be small structures assembled from kit pieces, not industrial factory models. Examples are a workbench under a timber frame, a stall with awnings and parasols, a hut with a log pile and axe, a post with crates and a signpost, and a paved plaza with benches.
 
 #### Scenario: Sawmill appearance
 - **WHEN** a sawmill is built
 - **THEN** it appears as a small timber-built structure, sized for a village rather than a factory
+
+#### Scenario: Forester's hut appearance
+- **WHEN** a forester's hut is built
+- **THEN** it appears as a small timber hut with a log pile and tools, at village scale
 
 ### Requirement: Soft lighting style
 The scene SHALL use soft directional sun shadows, light ambient occlusion and gentle colour grading. It SHALL NOT use outline shaders or heavy post-processing. It SHALL hold a playable frame rate on a typical laptop with integrated graphics.
