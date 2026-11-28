@@ -11,9 +11,8 @@ import { crossedTime } from '../time'
 import { TICK_HZ, TUNING } from '../tuning'
 import type { BuildingEntity, EntityId, GameState, ResidentEntity, WorkRole } from '../types'
 import { tileIndex } from '../world'
-import { available, doableCount, releaseClaim } from './deliveries'
+import { doableCount, releaseClaim, townSupply } from './deliveries'
 import { onInteractBuilding, startActing } from './interact'
-import { isSource } from './stock'
 import { canPlantAt } from './trees'
 
 export function roleOf(b: BuildingEntity): WorkRole | null {
@@ -68,12 +67,6 @@ export function hutPlantSpot(s: GameState, hut: BuildingEntity, px: number, pz: 
   return best
 }
 
-/** Goods of an item waiting anywhere in town (workplace outputs and storage). */
-function townSupply(s: GameState, item: Parameters<typeof available>[2], except?: EntityId): number {
-  let n = 0
-  for (const e of Object.values(s.entities)) if (isSource(e) && e.id !== except) n += available(s, e, item)
-  return n
-}
 
 /** Raw workload: what is waiting for this workplace to do (design.md, Decision 3). */
 export function rawWorkload(s: GameState, b: BuildingEntity, courierWork: number): number {

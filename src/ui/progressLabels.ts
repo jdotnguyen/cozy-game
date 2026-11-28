@@ -1,4 +1,5 @@
 // Display text for the town bars, tier rewards, level badge and celebrations (pure, so it is testable).
+import { BUILDINGS } from '../sim/buildings'
 import { DECOR_SETS } from '../sim/decor'
 import { MAX_LEVEL } from '../sim/features/progression'
 import { BAR_NAMES, TIERS, tierOf, TIER_THRESHOLDS, MAX_TIER } from '../sim/tiers'
@@ -15,12 +16,16 @@ export const ABILITY_NAMES: Record<AbilityId, string> = {
   autoPickup: 'Auto pick-up',
   copyBuilding: 'Copy buildings',
   quickTravel: 'Quick travel',
+  eveningHours: 'Evening hours',
+  autoSell: 'Auto-sell surplus',
+  fasterRegrowth: 'Faster regrowth',
 }
 
 /** A reward's short name: "Wildflowers decorations", "Quick travel", "Windmill (coming soon)". */
 export function rewardLabel(r: TierReward): string {
   if (r.kind === 'decor') return `${(DECOR_SETS as Record<string, { name: string }>)[r.set]?.name ?? r.set} decorations`
   if (r.kind === 'ability') return ABILITY_NAMES[r.id]
+  if (r.kind === 'building') return BUILDINGS[r.type].name
   return `${r.name} (coming soon)`
 }
 

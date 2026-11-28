@@ -1,5 +1,6 @@
 // Workers spec (arrival, daily routine, roles, quickest routes, quirks) and the wood-production
 // and economy behaviour that workers drive.
+import { VISITOR_MENU } from '../tuning'
 import { describe, expect, it } from 'vitest'
 import { makeBuilding } from '../construct'
 import { addItem, countItem } from '../inventory'
@@ -267,7 +268,7 @@ describe('stall keepers', () => {
     const { sim, s } = town()
     const stall = makeBuilding(s, 'marketStall', 30, 30)
     expect(rejection(exec(sim, { type: 'setStallItems', playerId: P, stallId: stall.id, items: ['sawdust'] }))).toMatch(/sellable/)
-    expect(stall.sells).toEqual(['plank'])
+    expect(stall.sells).toEqual(['plank', ...VISITOR_MENU])
   })
 })
 

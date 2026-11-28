@@ -30,6 +30,15 @@ export const BUILDING_VISUAL: Record<BuildingType, CompositeId | 'cottage' | 'to
   townhouse: 'townhouse',
   townSquare: 'townSquare',
   decor: 'decor',
+  // Placeholders until task 6.1 (visitors-and-chains) gives each its own visual.
+  wheatField: 'foresterHut',
+  bakery: 'marketStall',
+  orchard: 'foresterHut',
+  craftWorkshop: 'carpentryBench',
+  familyHouse: 'townhouse',
+  warehouse: 'storageShed',
+  shuttleStop: 'requestBoard',
+  trainStation: 'courierPost',
 }
 
 /** Our rotation is quarter turns clockwise seen from above; three.js yaw is counter-clockwise. */

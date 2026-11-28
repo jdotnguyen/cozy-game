@@ -24,7 +24,7 @@ import { hutPlantSpot, inHutRadius, roleOf } from './workplaces'
 export const RESIDENT_NAMES = ['Maple', 'Juniper', 'Otis', 'Pip', 'Hazel', 'Bram', 'Wren', 'Clem', 'Dot', 'Fig', 'Rosie', 'Moss', 'Tansy', 'Bo', 'Lark', 'Sage']
 export const TOWNSFOLK_MODELS = ['characterFemaleD', 'characterMaleD', 'characterFemaleE', 'characterMaleE', 'characterFemaleF', 'characterMaleF', 'characterMaleG', 'characterKnight', 'characterAlien']
 export const QUIRKS: Quirk[] = ['hummer', 'waver', 'napper', 'headCarrier']
-export const ROLE_NAMES: Record<WorkRole, string> = { forester: 'Forester', sawyer: 'Sawyer', keeper: 'Stall keeper', courier: 'Courier' }
+export const ROLE_NAMES: Record<WorkRole, string> = { forester: 'Forester', sawyer: 'Sawyer', keeper: 'Stall keeper', courier: 'Courier', farmer: 'Farmer', baker: 'Baker', crafter: 'Crafter' }
 export const QUIRK_TEXT: Record<Quirk, string> = {
   hummer: 'Hums while working',
   waver: 'Waves when you pass by',

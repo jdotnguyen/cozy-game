@@ -61,7 +61,8 @@ export function roomAt(dest: Entity, item: ItemKind): number {
     case 'marketStall': return dest.sells.includes(item) && priceOf(item) !== null ? spaceFor(dest.storage, item) : 0
     case 'foresterHut': return item === 'log' || item === 'sapling' ? spaceFor(dest.out, item) : 0
     case 'crate':
-    case 'storageShed': return spaceFor(dest.storage, item)
+    case 'storageShed':
+    case 'warehouse': return spaceFor(dest.storage, item)
     default: return 0
   }
 }

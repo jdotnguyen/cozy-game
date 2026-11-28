@@ -37,7 +37,7 @@ describe('town settings', () => {
     exec(sim, { type: 'setTownSetting', playerId: P, key: 'courierFallbackSecs', value: 90 })
     exec(sim, { type: 'setTownSetting', playerId: P, key: 'showNotebook', value: false })
     const back = parseSaveText(exportText(sim.getState())).state
-    expect(back.settings.rules).toEqual({ courierFallbackSecs: 90, morningRebalance: false })
+    expect(back.settings.rules).toEqual({ courierFallbackSecs: 90, morningRebalance: false, maxVisitors: 8, keepLevel: 40 })
     expect(back.settings.notebookHidden).toBe(true)
   })
 

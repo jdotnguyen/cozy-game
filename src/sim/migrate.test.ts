@@ -9,8 +9,9 @@ import { currentBars, levelFor, tierOf, totalTiers } from './features/progressio
 import { makeBuilding } from './construct'
 import { spawnResident } from './features/workers'
 import { createSim } from './sim'
+import { defaultSettings, newGame } from './newgame'
 import { townSquare } from './square'
-import { TUNING } from './tuning'
+import { TUNING, VISITOR_MENU } from './tuning'
 import { BARS, Floor, Terrain, type GameState } from './types'
 import { isOwned, tileIndex } from './world'
 
@@ -43,7 +44,7 @@ describe('upgrading version 1 towns', () => {
       const file = parseSaveText(fixture(name))
       const s = file.state
       expect(file.formatVersion).toBe(SAVE_FORMAT_VERSION)
-      expect(s.formatVersion).toBe(3)
+      expect(s.formatVersion).toBe(SAVE_FORMAT_VERSION)
       // Residents are jobless; taught jobs, offers, areas, routes and learned jobs are gone.
       for (const e of Object.values(s.entities)) {
         if (e.kind !== 'resident') continue
@@ -55,7 +56,7 @@ describe('upgrading version 1 towns', () => {
       for (const e of Object.values(s.entities)) {
         if (e.kind !== 'building') continue
         expect('residentId' in e || 'keeperId' in e).toBe(false)
-        if (e.type === 'marketStall') expect(e.sells).toEqual(['plank'])
+        if (e.type === 'marketStall') expect(e.sells).toEqual(['plank', ...VISITOR_MENU]) // version 4 ticks the visitor menu
         if (e.type === 'sawmill' || e.type === 'marketStall') expect(e.staff).toEqual([])
       }
       // Items and coins are conserved; carried goods became piles.
@@ -139,7 +140,7 @@ describe('upgrading version 1 towns: review fixes', () => {
     stall.storage[0] = { item: 'log', qty: 7 }
     const s = parseSaveText(JSON.stringify({ formatVersion: 1, savedAt: 'x', townName: 'Stall', state: raw })).state as GameState
     const after = s.entities[stall.id]
-    expect(after?.kind === 'building' && [...after.sells].sort()).toEqual(['log', 'plank'])
+    expect(after?.kind === 'building' && [...after.sells].sort()).toEqual(['log', 'plank', ...VISITOR_MENU].sort())
   })
 })
 
@@ -155,7 +156,7 @@ describe('upgrading version 2 towns', () => {
       const file = parseSaveText(fixtureV2(name))
       const s = file.state
       expect(file.formatVersion).toBe(SAVE_FORMAT_VERSION)
-      expect(s.formatVersion).toBe(3)
+      expect(s.formatVersion).toBe(SAVE_FORMAT_VERSION)
       expect('charm' in s).toBe(false)
       expect(s.settings.starterTown).toBe(false)
       expect(holdings(s)).toEqual(holdings(before))
@@ -214,10 +215,10 @@ describe('upgrading version 2 towns', () => {
     expect(currentBars(s).industry).toBeGreaterThanOrEqual(60) // 600 planks at 1 per 10
   })
 
-  it('Version 1 towns are upgraded to version 2 and then to version 3 in one load', () => {
+  it('Version 1 towns are upgraded step by step to the current version in one load', () => {
     for (const name of ['fresh', 'slice']) {
       const s = parseSaveText(fixture(name)).state
-      expect(s.formatVersion).toBe(3)
+      expect(s.formatVersion).toBe(SAVE_FORMAT_VERSION)
       expect('charm' in s).toBe(false)
       expect(s.progress.best).toEqual(currentBars(s))
       expect(s.settings.starterTown).toBe(false)
@@ -244,6 +245,74 @@ describe('upgrading version 2 towns', () => {
     await saveTown('v2town', s)
     await loadTown('v2town')
     expect(await get(safetyCopyKey('v2town', 2))).toBe(text)
-    expect(JSON.parse((await get('cozy-town:town:v2town')) as string).formatVersion).toBe(3)
+    expect(JSON.parse((await get('cozy-town:town:v2town')) as string).formatVersion).toBe(SAVE_FORMAT_VERSION)
   })
 })
+
+// ---------------------------------------------------------------------------------------------
+// visitors-and-chains: upgrading version 3 towns (save-game spec).
+
+const fixtureV3 = (name: string) => fs.readFileSync(path.join(__dirname, 'fixtures', `${name}.v3.json`), 'utf8')
+
+describe('upgrading version 3 towns', () => {
+  it('Upgrade a starter town: buildings, residents and coins unchanged, stalls tick bread, visitors start fresh', () => {
+    const raw = JSON.parse(fixtureV3('starter')).state
+    const s = parseSaveText(fixtureV3('starter')).state
+    expect(s.formatVersion).toBe(SAVE_FORMAT_VERSION)
+    expect(s.coins).toBe(raw.coins)
+    const kinds = (st: any) => Object.values(st.entities).map((e: any) => `${e.kind}:${e.type ?? ''}`).sort()
+    expect(kinds(s)).toEqual(kinds(raw))
+    expect(holdings(s)).toEqual(holdings(raw))
+    const stall = Object.values(s.entities).find((e) => e.kind === 'building' && e.type === 'marketStall') as any
+    expect(stall.sells).toContain('bread')
+    expect(stall.sells).toContain('plank')
+    expect(s.visitors).toEqual({ next: {}, day: 0, today: 0, servedToday: 0 })
+    expect(s.settings.rules.maxVisitors).toBe(8)
+    expect(s.settings.rules.keepLevel).toBe(40)
+    for (const e of Object.values(s.entities)) if (e.kind === 'building') expect(e.recipe).toBeNull()
+  })
+
+  it('a version 3 town past Tourism tier 4 can place a shuttle stop at once, with no gift or celebration', () => {
+    const raw = JSON.parse(fixtureV3('starter'))
+    raw.state.progress.best.tourism = 300 // past tier 4 (280)
+    const s = parseSaveText(JSON.stringify(raw)).state
+    const sim = createSim(s)
+    const sq = townSquare(s)!
+    const coins = s.coins
+    sim.submit({ type: 'placeBlueprint', playerId: 'p1', building: 'shuttleStop', x: sq.x - 4, z: sq.z - 4, rot: 0 })
+    sim.tick()
+    const ev = sim.drainEvents()
+    expect(ev.filter((e) => e.type === 'rejected' && /unlocks/.test(e.reason))).toEqual([])
+    expect(ev.filter((e) => e.type === 'tierReached' || e.type === 'levelUp')).toEqual([])
+    expect(s.coins).toBe(coins)
+  })
+
+  it('Older versions: a version 1 and a version 2 save reach version 4 in one load', () => {
+    expect(parseSaveText(fixture('slice')).state.formatVersion).toBe(4)
+    expect(parseSaveText(fixtureV2('decorated')).state.formatVersion).toBe(4)
+    expect(parseSaveText(fixtureV2('decorated')).state.visitors).toBeDefined()
+  })
+
+  it('a version 4 town round-trips unchanged', () => {
+    const s = parseSaveText(fixtureV3('starter')).state
+    expect(parseSaveText(JSON.stringify(wrap(s))).state).toEqual(s)
+  })
+
+  it('keeps one safety copy of the version 3 text', async () => {
+    const text = fixtureV3('starter')
+    await set('cozy-town:town:v3town', text)
+    await loadTown('v3town')
+    expect(await get(safetyCopyKey('v3town', 3))).toBe(text)
+  })
+})
+
+describe('format 4 new towns', () => {
+  it('a new town has visitors, the new rules and recipe fields', () => {
+    const s = newGame({ ...defaultSettings("FORMAT-4"), starterTown: true })
+    expect(s.formatVersion).toBe(4)
+    expect(s.visitors).toEqual({ next: {}, day: 0, today: 0, servedToday: 0 })
+    expect(s.settings.rules).toMatchObject({ maxVisitors: 8, keepLevel: 40 })
+    for (const e of Object.values(s.entities)) if (e.kind === 'building') expect(e).toHaveProperty('recipe')
+  })
+})
+

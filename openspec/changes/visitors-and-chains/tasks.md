@@ -2,7 +2,7 @@
 
 ## 1. Save format 4 and the new types
 
-- [ ] 1.1 Extend the types (design, Decisions 1–4 and 9):
+- [x] 1.1 Extend the types (design, Decisions 1–4 and 9):
   - `ItemKind` gains the six new items, with prices in `ITEMS` and `VISITOR_MENU`.
   - `WorkRole` gains `farmer`, `baker` and `crafter`.
   - `BuildingType` gains the eight new buildings, and `BuildingEntity` gains `recipe`.
@@ -12,7 +12,7 @@
   - `newGame` sets the new defaults, and new stalls tick plank plus the menu.
 
   Verify that `npx tsc -b` passes and that a new town's state has the new fields.
-- [ ] 1.2 Add `migrateV3` and `MIGRATIONS[3]`, with a safety copy of the version 3 text (design, Decision 9). Verify with migrate tests on `fixtures/starter.v3.json`:
+- [x] 1.2 Add `migrateV3` and `MIGRATIONS[3]`, with a safety copy of the version 3 text (design, Decision 9). Verify with migrate tests on `fixtures/starter.v3.json`:
   - buildings, residents and coins are unchanged
   - stalls tick bread
   - `visitors` and the rules are present

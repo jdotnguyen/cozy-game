@@ -35,6 +35,14 @@ export const BUILDING_BARS: Record<Exclude<BuildingType, 'decor'>, BarValues> = 
   carpentryBench: { industry: 2, culture: 6 },
   requestBoard: { commerce: 1, culture: 4 },
   townSquare: { tourism: 5 },
+  wheatField: { nature: 3, industry: 3 },
+  bakery: { commerce: 6, industry: 2 },
+  orchard: { nature: 8 },
+  craftWorkshop: { culture: 8, industry: 4 },
+  familyHouse: { comfort: 20 },
+  warehouse: { industry: 10 },
+  shuttleStop: { tourism: 15 },
+  trainStation: { tourism: 30 },
 }
 
 /** Each resident with a home, and each with a workplace. */

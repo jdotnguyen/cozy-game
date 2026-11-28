@@ -38,6 +38,12 @@ export function hintFor(s: GameState, p: Player, target: Entity | null): Hint | 
     return null
   }
   switch (target.kind) {
+    case 'visitor':
+      return {
+        title: 'Visitor',
+        actions: [],
+        status: target.wants.length ? `Looking for ${target.wants.map((i) => ITEMS[i].name.toLowerCase()).join(' and ')}` : 'Sightseeing',
+      }
     case 'tree':
       return { title: 'Tree', actions: [{ key: 'E', text: 'Chop' }], status: `${target.hp} more chop${target.hp === 1 ? '' : 's'} · drops ${TUNING.logsPerTree} logs` }
     case 'rock': {

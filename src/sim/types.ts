@@ -27,6 +27,15 @@ export type BuildingType =
   | 'courierPost'
   | 'townhouse'
   | 'townSquare'
+  // visitors-and-chains (Decision 3)
+  | 'wheatField'
+  | 'bakery'
+  | 'orchard'
+  | 'craftWorkshop'
+  | 'familyHouse'
+  | 'warehouse'
+  | 'shuttleStop'
+  | 'trainStation'
   /** Every decoration piece is one building type; the piece is the entity's `decor` (design.md, Decision 4). */
   | 'decor'
 
@@ -38,12 +47,18 @@ export type Bar = 'comfort' | 'commerce' | 'nature' | 'industry' | 'culture' | '
 export const BARS: readonly Bar[] = ['comfort', 'commerce', 'nature', 'industry', 'culture', 'tourism']
 
 /** Real unlocks granted by a bar tier (design.md, Decision 9). */
-export type AbilityId = 'fasterPaths' | 'manageAnywhere' | 'plantingBrush' | 'autoPickup' | 'copyBuilding' | 'quickTravel'
+export type AbilityId =
+  | 'fasterPaths' | 'manageAnywhere' | 'plantingBrush' | 'autoPickup' | 'copyBuilding' | 'quickTravel'
+  | 'eveningHours' | 'autoSell' | 'fasterRegrowth'
+
+/** What a recipe workplace can make (visitors-and-chains, Decision 2). */
+export type RecipeId = 'wheat' | 'apples' | 'bread' | 'applePie' | 'lantern' | 'flowerPot' | 'birdhouse'
 
 /** What a bar tier gives (design.md, Decision 3). `later`: a placeholder until a later change ships it. */
 export type TierReward =
   | { kind: 'decor'; set: string }
   | { kind: 'ability'; id: AbilityId }
+  | { kind: 'building'; type: BuildingType }
   | { kind: 'later'; name: string; change: string }
 
 /** 0..3 quarter turns clockwise. */
@@ -75,6 +90,10 @@ export interface TownRules {
   courierFallbackSecs: number
   /** Workers the town placed move to where demand is at the start of each workday. */
   morningRebalance: boolean
+  /** Most visitors in town at once; 0 turns visitors off (visitors spec). */
+  maxVisitors: number
+  /** With Auto-sell surplus, stalls sell what storage holds above this (town-progression spec). */
+  keepLevel: number
 }
 
 export interface Player {
@@ -164,6 +183,8 @@ export interface BuildingEntity {
   out: Slots
   /** Market stall: the items it sells on its own. */
   sells: ItemKind[]
+  /** Recipe workplaces: what it is making (null for other buildings). Inputs wait in `storage`, outputs in `out`. */
+  recipe: RecipeId | null
   /** Workplaces: today's figure (trees felled, planks sawn, coins taken, deliveries made) and yesterday's. */
   today: number
   yesterday: number
@@ -238,7 +259,48 @@ export interface ResidentEntity {
   quitFrom?: EntityId
 }
 
-export type Entity = TreeEntity | RockEntity | PileEntity | BuildingEntity | BlueprintEntity | ResidentEntity
+/** What a visitor is doing now (visitors-and-chains, Decision 4). */
+export type VisitorTask =
+  | { t: 'walk'; path: number[]; step: number; goals: number[]; nav: number }
+  | { t: 'act'; ticks: number; stallId: EntityId | null }
+  | { t: 'wait'; ticks: number }
+
+export type VisitorStep = 'toSquare' | 'shop' | 'rest' | 'leave'
+export type VisitorMood = 'happy' | 'ok' | 'sad' | 'sightseer'
+
+export interface VisitorEntity {
+  id: EntityId
+  kind: 'visitor'
+  x: number
+  z: number
+  facing: number
+  /** Which visitor character model. */
+  look: number
+  /** 'road', or the gateway building's id. */
+  gateway: string
+  wants: ItemKind[]
+  bought: ItemKind[]
+  missed: ItemKind[]
+  /** Tick they arrived. */
+  arrived: number
+  step: VisitorStep
+  /** Null between steps: the next plan picks a task. */
+  task: VisitorTask | null
+  moving: boolean
+  acting: number
+}
+
+export type Entity = TreeEntity | RockEntity | PileEntity | BuildingEntity | BlueprintEntity | ResidentEntity | VisitorEntity
+
+/** Visitor bookkeeping (visitors spec). */
+export interface VisitorsState {
+  /** Next arrival tick per gateway key ('road', or a gateway building's id). */
+  next: Record<string, number>
+  /** In-game day the counters below are for. */
+  day: number
+  today: number
+  servedToday: number
+}
 
 export interface Request {
   id: number
@@ -292,7 +354,7 @@ export interface ProgressState {
 }
 
 export interface GameState {
-  formatVersion: 3
+  formatVersion: 4
   tick: number
   settings: WorldSettings
   rng: RngState
@@ -333,6 +395,7 @@ export interface GameState {
   residentsArrived: number
   /** Navigation grid version, bumped when walkability changes (pathfinding cache key). */
   navVersion: number
+  visitors: VisitorsState
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -393,3 +456,7 @@ export type SimEvent =
   | { type: 'levelUp'; level: number; gift: number }
   | { type: 'star'; n: number; gift: number }
   | { type: 'openPanel'; playerId: PlayerId; targetId: EntityId }
+  | { type: 'visitorArrived'; id: EntityId; gateway: string; train: boolean }
+  | { type: 'visitorBought'; id: EntityId; item: ItemKind; coins: number; x: number; z: number }
+  | { type: 'visitorLeft'; id: EntityId; mood: VisitorMood; missed: ItemKind[] }
+  | { type: 'made'; buildingId: EntityId; item: ItemKind; qty: number }

@@ -38,6 +38,9 @@ const FIGURE: Record<WorkRole, string> = {
   sawyer: 'planks sawn',
   keeper: 'coins taken',
   courier: 'deliveries made',
+  farmer: 'harvested',
+  baker: 'baked',
+  crafter: 'made',
 }
 
 function problemOf(s: GameState, b: BuildingEntity, role: WorkRole): string | null {

@@ -13,6 +13,13 @@ export const ITEM_MODEL: Record<ItemKind, { model?: ModelId; composite?: 'bench'
   bench: { composite: 'bench', scale: 0.45 },
   birdhouse: { composite: 'birdhouse', scale: 0.35, y: -0.2 },
   fence: { composite: 'fenceSection', scale: 0.45 },
+  // Placeholders until task 6.1 (visitors-and-chains) picks Food Kit and Nature Kit models.
+  wheat: { model: 'bushSmall', scale: 0.8 },
+  bread: { model: 'itemBucket', scale: 0.6 },
+  apple: { model: 'itemStone', scale: 0.6 },
+  applePie: { model: 'itemBucket', scale: 0.6 },
+  lantern: { model: 'itemBucket', scale: 0.6 },
+  flowerPot: { model: 'bushSmall', scale: 0.8 },
 }
 
 export function ItemVisual({ item }: { item: ItemKind }) {
