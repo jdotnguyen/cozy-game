@@ -19,9 +19,9 @@
 
 ## 3. Starter layouts
 
-- [ ] 3.1 In `src/sim/starterTown.test.ts`, add the frame check (design, Decision 4): every non-lamp piece's front touches a path or the square's side, and each layout's paths form one connected group that reaches row 0 beside the square. Verify that it fails on the current layouts and names the five pieces.
-- [ ] 3.2 Fix `STARTER_LAYOUTS` in `src/sim/starterTown.ts`. Turn the Courtyard cottages at (3, 1) and (9, 1) to rotation 2, and the Street benches at (6, 3) and (8, 3) to rotations 3 and 1. Move the Street crate from (9, 2) to (9, 3) at rotation 0. Verify that the frame check passes and that the existing starter-town, balance and fits-every-seed tests still pass.
-- [ ] 3.3 Add the world check: over the existing many-seeds sample, the placed buildings' world fronts touch a path, road or square tile, and the placed paths form one network touching the square. Verify that it passes with `npx vitest run src/sim/starterTown.test.ts`.
+- [x] 3.1 In `src/sim/starterTown.test.ts`, add the frame check (design, Decision 4): every non-lamp piece's front touches a path or the square's side, and each layout's paths form one connected group that reaches row 0 beside the square. Verify that it fails on the current layouts and names the five pieces.
+- [x] 3.2 Fix `STARTER_LAYOUTS` in `src/sim/starterTown.ts`. Turn the Courtyard cottages at (3, 1) and (9, 1) to rotation 2, and the Street benches at (6, 3) and (8, 3) to rotations 3 and 1. Move the Street crate from (9, 2) to (9, 3) at rotation 0. Verify that the frame check passes and that the existing starter-town, balance and fits-every-seed tests still pass.
+- [x] 3.3 Add the world check: over the existing many-seeds sample, the placed buildings' world fronts touch a path, road or square tile, and the placed paths form one network touching the square. Verify that it passes with `npx vitest run src/sim/starterTown.test.ts`.
 
 ## 4. Integration
 

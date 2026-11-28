@@ -1,6 +1,6 @@
 // Starter-town spec (tasks 3.1 and 3.2).
 import { describe, expect, it } from 'vitest'
-import { BUILDINGS } from './buildings'
+import { BUILDINGS, rotatedSize } from './buildings'
 import { GOALS, visibleGoals } from './features/notebook'
 import { tierOf } from './features/progression'
 import { createSim, defaultSettings, newGame, serialize } from './index'
@@ -66,7 +66,7 @@ describe('starter town', () => {
   })
 
   for (const size of ['small', 'medium', 'large'] as MapSize[]) {
-    it(`Fits every seed (${size}): on owned dry land, with the mayor, the square and the road not blocked`, () => {
+    it(`Fits every seed (${size}): on owned dry land, with the mayor, the square and the road not blocked, and joined up by its paths`, () => {
       for (let i = 0; i < 50; i++) {
         const s = starter(`FIT-${size}-${i}`, size)
         expect(s.settings.starterTown, `seed ${i}`).toBe(true)
@@ -83,6 +83,7 @@ describe('starter town', () => {
         expect(findPath(s, sx, sz, approachTiles(s, sq.x, sq.z, sq.w, sq.d)), `seed ${i} square`).not.toBeNull()
         if (s.town.roadEntry !== null) expect(findPath(s, sx, sz, [s.town.roadEntry]), `seed ${i} road`).not.toBeNull()
         for (const b of buildings(s)) expect(findPath(s, sx, sz, approachTiles(s, b.x, b.z, b.w, b.d)), `seed ${i} ${b.type}`).not.toBeNull()
+        expectJoinedUp(s, `${size} seed ${i}`)
       }
     }, 120_000)
   }
@@ -150,3 +151,85 @@ describe('starter town', () => {
     }
   }, 120_000)
 })
+
+// ---------------------------------------------------------------------------------------------
+// connected-paths: starter buildings face a path, and the starter paths form one network.
+
+/** The tiles just outside a footprint on the side its rotation faces (0 +z, 1 -x, 2 -z, 3 +x). */
+function frontTiles(x: number, z: number, w: number, d: number, rot: number): [number, number][] {
+  const out: [number, number][] = []
+  if (rot === 0) for (let i = 0; i < w; i++) out.push([x + i, z + d])
+  if (rot === 2) for (let i = 0; i < w; i++) out.push([x + i, z - 1])
+  if (rot === 1) for (let i = 0; i < d; i++) out.push([x - 1, z + i])
+  if (rot === 3) for (let i = 0; i < d; i++) out.push([x + w, z + i])
+  return out
+}
+
+/** Pieces with no front to face: lamps light all round. */
+const NO_FRONT = new Set<BuildingType>(['lamp'])
+
+/** Is a set of tiles one 4-connected group? */
+function oneGroup(tiles: [number, number][]): boolean {
+  if (!tiles.length) return false
+  const key = (x: number, z: number) => `${x},${z}`
+  const all = new Set(tiles.map(([x, z]) => key(x, z)))
+  const seen = new Set<string>([key(...tiles[0]!)])
+  const todo = [tiles[0]!]
+  while (todo.length) {
+    const [x, z] = todo.pop()!
+    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const k = key(x + dx!, z + dz!)
+      if (all.has(k) && !seen.has(k)) { seen.add(k); todo.push([x + dx!, z + dz!]) }
+    }
+  }
+  return seen.size === all.size
+}
+
+describe('starter layouts join up (connected-paths)', () => {
+  it('in each layout’s own frame, every building except lamps faces a path or the square', () => {
+    const bad: string[] = []
+    for (const layout of STARTER_LAYOUTS) {
+      const paths = new Set(layout.paths.map(([x, z]) => `${x},${z}`))
+      const reached = ([x, z]: [number, number]) => paths.has(`${x},${z}`) || (z === -1 && x >= 6 && x <= 8)
+      for (const piece of layout.pieces) {
+        if (NO_FRONT.has(piece.type)) continue
+        const [w, d] = rotatedSize(piece.type, piece.rot)
+        if (!frontTiles(piece.x, piece.z, w, d, piece.rot).some(reached)) bad.push(`${layout.name} ${piece.type} at ${piece.x},${piece.z}`)
+      }
+    }
+    expect(bad).toEqual([])
+  })
+
+  it('in each layout’s own frame, the paths are one network that reaches the square', () => {
+    for (const layout of STARTER_LAYOUTS) {
+      expect(oneGroup(layout.paths), layout.name).toBe(true)
+      expect(layout.paths.some(([x, z]) => z === 0 && x >= 6 && x <= 8), layout.name).toBe(true)
+    }
+  })
+})
+
+/**
+ * In a real town: every placed starter building (except lamps) faces a path, road or square tile,
+ * and the town's paths are one network touching the square. Run on every seed of "Fits every seed".
+ */
+function expectJoinedUp(s: GameState, label: string): void {
+  const sq = townSquare(s)!
+  const reached = ([x, z]: [number, number]) => {
+    if (x < 0 || z < 0 || x >= s.map.w || z >= s.map.h) return false
+    const i = tileIndex(s, x, z)
+    return s.map.floor[i] === Floor.Path || s.map.floor[i] === Floor.Road || s.map.occupant[i] === sq.id
+  }
+  for (const b of buildings(s)) {
+    if (NO_FRONT.has(b.type)) continue
+    expect(frontTiles(b.x, b.z, b.w, b.d, b.rot).some(reached), `${label} ${b.type} at ${b.x},${b.z} r${b.rot}`).toBe(true)
+  }
+  const paths: [number, number][] = []
+  s.map.floor.forEach((f, i) => { if (f === Floor.Path) paths.push([i % s.map.w, Math.floor(i / s.map.w)]) })
+  expect(oneGroup(paths), `${label} one network`).toBe(true)
+  const touchesSquare = paths.some(([x, z]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dz]) => {
+    const nx = x + dx!
+    const nz = z + dz!
+    return nx >= 0 && nz >= 0 && nx < s.map.w && nz < s.map.h && s.map.occupant[tileIndex(s, nx, nz)] === sq.id
+  }))
+  expect(touchesSquare, `${label} touches the square`).toBe(true)
+}

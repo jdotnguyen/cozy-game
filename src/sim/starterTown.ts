@@ -55,7 +55,7 @@ export const STARTER_LAYOUTS: StarterLayout[] = [
     name: 'Courtyard',
     paths: [...row(0, 4, 10), ...col(7, 1, 3), ...row(4, 3, 11), ...col(7, 5, 6), ...row(7, 4, 10)],
     pieces: [
-      p('cottage', 3, 1, 3), p('cottage', 9, 1, 1),
+      p('cottage', 3, 1, 2), p('cottage', 9, 1, 2),
       p('lamp', 6, 3, 0), p('lamp', 8, 3, 0),
       p('marketStall', 3, 5, 2), p('bench', 5, 5, 2), p('requestBoard', 6, 5, 3),
       p('crate', 8, 5, 1), p('bench', 9, 5, 2), p('courierPost', 10, 5, 2),
@@ -68,8 +68,8 @@ export const STARTER_LAYOUTS: StarterLayout[] = [
     paths: [...row(0, 1, 12), ...col(7, 1, 3), ...row(4, 1, 12)],
     pieces: [
       p('cottage', 1, 1, 2), p('marketStall', 4, 1, 2),
-      p('lamp', 6, 1, 0), p('bench', 6, 3, 2), p('lamp', 8, 1, 0), p('bench', 8, 3, 2),
-      p('requestBoard', 9, 1, 2), p('crate', 9, 2, 2), p('cottage', 10, 1, 2),
+      p('lamp', 6, 1, 0), p('bench', 6, 3, 3), p('lamp', 8, 1, 0), p('bench', 8, 3, 1),
+      p('requestBoard', 9, 1, 2), p('crate', 9, 3, 0), p('cottage', 10, 1, 2),
       p('sawmill', 2, 5, 2), p('courierPost', 6, 5, 2), p('foresterHut', 10, 5, 2),
     ],
   },
