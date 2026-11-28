@@ -10,7 +10,7 @@ import type { BuildingEntity, Delivery, Entity, EntityId, GameState, ItemKind, R
 import { distanceToEntity } from '../world'
 import { remainingNeeds } from './building'
 import { priceOf } from './economy'
-import { heldAt, heldItems, isSource, leftoverAt, roomAt, storages } from './stock'
+import { effectiveSells, heldAt, heldItems, isSource, leftoverAt, roomAt, storages } from './stock'
 import { isRecipeWorkplace, recipeInputs } from './recipes'
 
 const newJobId = (s: GameState, prefix: string) => `${prefix}${s.nextJobId++}`
@@ -38,6 +38,13 @@ export function townSupply(s: GameState, item: ItemKind, except?: EntityId): num
   return n
 }
 
+/** What storage buildings hold of an item above the town's keep level (Auto-sell surplus). */
+export function storedSurplus(s: GameState, item: ItemKind): number {
+  let n = 0
+  for (const b of storages(s)) n += countItem(b.storage, item)
+  return Math.max(0, n - s.settings.rules.keepLevel)
+}
+
 /** What each building needs delivered right now (before counting what is already on its way). */
 export function needsOf(s: GameState, e: Entity): [ItemKind, number][] {
   if (e.kind === 'blueprint') return e.constructing < 0 ? (Object.entries(remainingNeeds(e)) as [ItemKind, number][]) : []
@@ -47,9 +54,14 @@ export function needsOf(s: GameState, e: Entity): [ItemKind, number][] {
   if (e.type === 'marketStall') {
     // A visitor-menu item is asked for only once the town holds some, so a stall ticking bread before
     // there is a bakery doesn't fill the queue with jobs nobody can do (economy spec).
-    return e.sells
+    return effectiveSells(e)
       .filter((item) => priceOf(item) !== null && (!VISITOR_MENU.includes(item) || townSupply(s, item, e.id) > 0))
-      .map((item) => [item, Math.max(0, TUNING.stallStockTarget - countItem(e.storage, item))])
+      .map((item) => {
+        const want = TUNING.stallStockTarget - countItem(e.storage, item)
+        // Surplus it wasn't ticked for: only what storage holds above the keep level.
+        const cap = e.sells.includes(item) ? want : Math.min(want, storedSurplus(s, item))
+        return [item, Math.max(0, cap)]
+      })
   }
   return []
 }

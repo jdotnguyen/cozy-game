@@ -6,6 +6,7 @@ import { TUNING } from './tuning'
 import { BARS, type Bar, type BuildingType, type GameState, type Player, type PlayerId, type ProgressState, type TownRules, type VisitorsState, type WorldSettings } from './types'
 import { generateWorld } from './worldgen'
 import { syncProgressQuietly } from './features/progression'
+import { scheduleVisitors } from './features/visitors'
 import { placeStarterTown } from './starterTown'
 
 export const LOCAL_PLAYER: PlayerId = 'p1'
@@ -77,6 +78,7 @@ export function newGame(settings: WorldSettings): GameState {
   s.players[LOCAL_PLAYER] = createPlayer(LOCAL_PLAYER, settings.playerCharacter, s.map.spawnX + 0.5, s.map.spawnZ + 0.5)
   // The starter town goes in once the mayor stands at spawn (its residents avoid the mayor's look).
   if (s.settings.starterTown) placeStarterTown(s)
+  scheduleVisitors(s)
   // The town's bars start at what it already has, with nothing to celebrate (design.md, Decision 11).
   syncProgressQuietly(s)
   return s

@@ -17,6 +17,7 @@ export function buildingEntity(id: string, type: BuildingType, x: number, z: num
     out: emptySlots(type === 'foresterHut' ? TUNING.hutOutSlots : def.recipes ? TUNING.recipeOutSlots : 0),
     sells: type === 'marketStall' ? ['plank', ...VISITOR_MENU] : [],
     recipe: def.recipes?.[0] ?? null,
+    autoSells: [],
     today: 0, yesterday: 0,
     requests: [], requestRefill: 0,
     ...(decor ? { decor } : {}),

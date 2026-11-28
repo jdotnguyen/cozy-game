@@ -183,6 +183,8 @@ export interface BuildingEntity {
   out: Slots
   /** Market stall: the items it sells on its own. */
   sells: ItemKind[]
+  /** Market stall, with Auto-sell surplus: items the town stores above its keep level, refreshed each second. */
+  autoSells: ItemKind[]
   /** Recipe workplaces: what it is making (null for other buildings). Inputs wait in `storage`, outputs in `out`. */
   recipe: RecipeId | null
   /** Workplaces: today's figure (trees felled, planks sawn, coins taken, deliveries made) and yesterday's. */

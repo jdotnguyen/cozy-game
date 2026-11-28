@@ -98,7 +98,7 @@ export function someoneOnTile(s: GameState, x: number, z: number): boolean {
   const r = TUNING.playerRadius
   const overlaps = (px: number, pz: number) => px + r > x && px - r < x + 1 && pz + r > z && pz - r < z + 1
   for (const p of Object.values(s.players)) if (overlaps(p.x, p.z)) return true
-  for (const e of Object.values(s.entities)) if (e.kind === 'resident' && overlaps(e.x, e.z)) return true
+  for (const e of Object.values(s.entities)) if ((e.kind === 'resident' || e.kind === 'visitor') && overlaps(e.x, e.z)) return true
   return false
 }
 

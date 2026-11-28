@@ -60,7 +60,7 @@
 
 ## 4. Visitors
 
-- [ ] 4.1 Stall selling:
+- [x] 4.1 Stall selling:
   - Add `effectiveSells` (ticked items, plus surplus over `keepLevel` with Auto-sell) and use it in `needsOf`, `roomAt`, `heldAt`/`unsold` and the keeper's market sale.
   - The market sale skips menu items, and menu-item needs are posted only when the town holds that item.
   - Add `sellToVisitor` at the tourist price.
@@ -70,7 +70,7 @@
   - no bread delivery is posted before any bread exists
   - surplus logs are sold down to the keep level with Auto-sell, and not without it
   - a lantern sells to a visitor for 21
-- [ ] 4.2 Add `src/sim/gateways.ts` (road, shuttle stop and train station gateways, and the square fallback with no road) and `src/sim/features/visitors.ts`:
+- [x] 4.2 Add `src/sim/gateways.ts` (road, shuttle stop and train station gateways, and the square fallback with no road) and `src/sim/features/visitors.ts`:
   - visiting hours
   - arrivals per gateway with the Tourism-tier interval, jitter, the cap and 0 = off
   - the train group
@@ -80,7 +80,7 @@
   - events and stats; day counters for the Town panel
 
   Verify with `visitors.test.ts` for every visitors-spec scenario, including determinism across two runs with the same seed and nothing left in town at night.
-- [ ] 4.3 Bars and goals:
+- [x] 4.3 Bars and goals:
   - Add the Tourism activity sources and the new buildings' bar values.
   - Add the Notebook goals "Bake 10 bread" and "Welcome 10 visitors" in the specified place.
   - Add the `setTownSetting` keys `maxVisitors` and `keepLevel` with range checks.

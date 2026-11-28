@@ -15,6 +15,7 @@ import { doableCount, releaseClaim, townSupply } from './deliveries'
 import { onInteractBuilding, startActing } from './interact'
 import { canPlantAt } from './trees'
 import { recipeInputs, recipeOf } from './recipes'
+import { effectiveSells } from './stock'
 
 export function roleOf(b: BuildingEntity): WorkRole | null {
   return BUILDINGS[b.type].workplace?.role ?? null
@@ -80,7 +81,7 @@ export function rawWorkload(s: GameState, b: BuildingEntity, courierWork: number
     case 'sawyer': return Math.min(TUNING.workloadCap, b.logsIn + townSupply(s, 'log', b.id))
     case 'keeper': {
       let n = 0
-      for (const item of b.sells) n += countItem(b.storage, item) + townSupply(s, item)
+      for (const item of effectiveSells(b)) n += countItem(b.storage, item) + townSupply(s, item)
       return Math.min(TUNING.workloadCap, n)
     }
     case 'courier': return courierWork

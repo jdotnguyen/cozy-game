@@ -48,7 +48,7 @@ export function placementProblem(s: GameState, type: BuildingType, x: number, z:
   if (decor && decorDef(decor)?.walkable) return null
   const inside = (px: number, pz: number) => px > x - 0.2 && px < x + w + 0.2 && pz > z - 0.2 && pz < z + d + 0.2
   for (const p of Object.values(s.players)) if (inside(p.x, p.z)) return 'Someone is standing there'
-  for (const e of Object.values(s.entities)) if (e.kind === 'resident' && !e.atHome && inside(e.x, e.z)) return 'Someone is standing there'
+  for (const e of Object.values(s.entities)) if (((e.kind === 'resident' && !e.atHome) || e.kind === 'visitor') && inside(e.x, e.z)) return 'Someone is standing there'
   return null
 }
 

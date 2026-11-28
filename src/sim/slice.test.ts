@@ -10,6 +10,7 @@ import { buyableAreas, landPrice } from './features/land'
 import { countItem } from './inventory'
 import { build, chopLogs, exec, makeSim, P, pickAllPiles, player, rejection, run, standNear, use } from './testing'
 import { TUNING } from './tuning'
+import { RECIPES } from './features/recipes'
 import type { BuildingEntity, ResidentEntity } from './types'
 import { crossedTime } from './time'
 import { isOwned, isWalkable, tileIndex } from './world'
@@ -172,6 +173,21 @@ describe('the town loop', () => {
     const working = () => Object.values(s.entities).filter((e) => e.kind === 'resident' && e.workplaceId).length
     for (let i = 0; i < TUNING.dayTicks && working() < 4; i++) sim.tick()
     expect(working()).toBe(4)
+
+    // 11. A wheat field and a bakery (unlocked by the first sale), worked by hand: bake 10 bread.
+    saw(mill, 12)
+    mine(5)
+    const field = build(sim, 'wheatField')
+    const bakery = build(sim, 'bakery')
+    for (let k = 0; k < 20 && (s.notebook.stats['made:bread'] ?? 0) < 10; k++) {
+      standNear(s, field)
+      run(sim, RECIPES.wheat.ticks + 2) // the mayor beside the field: it grows
+      use(sim, field) // take the wheat
+      use(sim, bakery) // put it in
+      run(sim, RECIPES.bread.ticks * 2 + 4) // the mayor beside the bakery: it bakes
+      use(sim, bakery) // take the bread
+    }
+    expect(s.notebook.stats['made:bread']).toBeGreaterThanOrEqual(10)
 
     // Every Notebook goal is achievable in this run.
     run(sim, 10)

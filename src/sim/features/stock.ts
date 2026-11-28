@@ -15,9 +15,15 @@ export function isSource(e: Entity): e is BuildingEntity {
   return e.kind === 'building' && (isStorage(e) || e.type === 'sawmill' || e.type === 'foresterHut' || e.type === 'marketStall' || isRecipeWorkplace(e))
 }
 
+/** What a stall sells: the items ticked in its panel, plus surplus with Auto-sell (economy spec). */
+export function effectiveSells(stall: BuildingEntity): ItemKind[] {
+  if (!stall.autoSells.length) return stall.sells
+  return [...stall.sells, ...stall.autoSells.filter((i) => !stall.sells.includes(i))]
+}
+
 /** A stall's stock it no longer sells (unticked), which couriers may take away. */
 function unsold(src: BuildingEntity, item: ItemKind): number {
-  return src.sells.includes(item) ? 0 : countItem(src.storage, item)
+  return effectiveSells(src).includes(item) ? 0 : countItem(src.storage, item)
 }
 
 /** Inputs a recipe workplace holds that its current recipe doesn't use (after switching recipe). */
@@ -46,7 +52,8 @@ export function heldItems(src: BuildingEntity): [ItemKind, number][] {
   }
   const slots = src.type === 'foresterHut' ? src.out : isStorage(src) || src.type === 'marketStall' ? src.storage : []
   const out = new Map<ItemKind, number>()
-  for (const sl of slots) if (sl && !(src.type === 'marketStall' && src.sells.includes(sl.item))) out.set(sl.item, (out.get(sl.item) ?? 0) + sl.qty)
+  const sells = src.type === 'marketStall' ? effectiveSells(src) : []
+  for (const sl of slots) if (sl && !sells.includes(sl.item)) out.set(sl.item, (out.get(sl.item) ?? 0) + sl.qty)
   return [...out]
 }
 
@@ -79,7 +86,7 @@ export function roomAt(dest: Entity, item: ItemKind): number {
   }
   switch (dest.type) {
     case 'sawmill': return item === 'log' ? TUNING.sawmillInputCap - dest.logsIn : 0
-    case 'marketStall': return dest.sells.includes(item) && priceOf(item) !== null ? spaceFor(dest.storage, item) : 0
+    case 'marketStall': return effectiveSells(dest).includes(item) && priceOf(item) !== null ? spaceFor(dest.storage, item) : 0
     case 'foresterHut': return item === 'log' || item === 'sapling' ? spaceFor(dest.out, item) : 0
     case 'crate':
     case 'storageShed':

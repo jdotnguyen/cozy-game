@@ -64,6 +64,9 @@ export const ACTIVITY_BARS: { stat: string; per: number; bar: Bar; value: number
   { stat: 'earned:sales', per: 5, bar: 'commerce', value: 1 },
   { stat: 'sawn:plank', per: 10, bar: 'industry', value: 1 },
   { stat: 'planted:tree', per: 1, bar: 'nature', value: 0.5 },
+  // Visitors are Tourism's main source; one who buys something counts again (visitors-and-chains, Decision 8).
+  { stat: 'visitors', per: 1, bar: 'tourism', value: 1 },
+  { stat: 'visitorsServed', per: 1, bar: 'tourism', value: 1 },
   { stat: 'crafted', per: 1, bar: 'culture', value: 4 },
   { stat: 'requestsFulfilled', per: 1, bar: 'culture', value: 6 },
 ]

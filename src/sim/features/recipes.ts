@@ -8,7 +8,8 @@ import { stat } from '../hooks'
 import { addItem, countItem, removeItem, spaceFor } from '../inventory'
 import { system } from '../systems'
 import { buildingUnlockLabel, isRewardBuildingUnlocked } from '../tiers'
-import { ITEMS, secs } from '../tuning'
+import { ITEMS, secs, TUNING } from '../tuning'
+import { onInteractBuilding, startActing } from './interact'
 import type { BuildingEntity, BuildingType, GameState, ItemKind, RecipeId } from '../types'
 
 export interface Recipe {
@@ -103,3 +104,35 @@ on('setRecipe', (s, cmd) => {
   b.recipe = cmd.recipe
   b.progress = 0 // inputs for the old recipe stay put; couriers take them back to storage
 })
+
+// E at a recipe workplace: put in what its recipe uses from the backpack, then take what is ready.
+// With nothing to give or take, it opens the Manage panel, as at the sawmill.
+for (const type of Object.keys(BUILDINGS) as BuildingType[]) {
+  if (!BUILDINGS[type].recipes) continue
+  onInteractBuilding(type, (_s, p, b, ctx) => {
+    let moved = 0
+    for (const item of recipeInputs(b)) {
+      const room = Math.min(spaceFor(b.storage, item), TUNING.recipeInputTarget - countItem(b.storage, item))
+      const n = Math.min(room, countItem(p.backpack, item))
+      if (n <= 0) continue
+      removeItem(p.backpack, item, n)
+      addItem(b.storage, item, n)
+      moved += n
+    }
+    const ready = [...new Set(b.out.flatMap((sl) => (sl ? [sl.item] : [])))]
+    for (const item of ready) {
+      const n = addItem(p.backpack, item, countItem(b.out, item))
+      if (n <= 0) continue
+      removeItem(b.out, item, n)
+      p.carried = item
+      moved += n
+    }
+    if (moved === 0) {
+      ctx.emit({ type: 'openPanel', playerId: p.id, targetId: b.id })
+      return
+    }
+    if (p.carried && countItem(p.backpack, p.carried) === 0) p.carried = p.backpack.find(Boolean)?.item ?? null
+    startActing(p, 6)
+    ctx.emit({ type: 'deliver', x: b.x + b.w / 2, z: b.z + b.d / 2 })
+  })
+}

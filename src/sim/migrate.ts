@@ -6,6 +6,7 @@ import { defaultRules, emptyProgress, emptyVisitors } from './newgame'
 import { layUpgradeRoad, placeSquareNear } from './square'
 import { priceOf } from './features/economy'
 import { syncProgressQuietly } from './features/progression'
+import { scheduleVisitors } from './features/visitors'
 import { VISITOR_MENU } from './tuning'
 import { Floor, type BuildingEntity, type BuildingType, type GameState, type ItemKind, type PileEntity, type ResidentEntity } from './types'
 import { isOwned } from './world'
@@ -134,10 +135,12 @@ export function migrateV3(raw: any): GameState {
   const s = raw as GameState
   s.formatVersion = 4
   s.visitors = emptyVisitors()
+  scheduleVisitors(s)
   s.settings = { ...s.settings, rules: { ...defaultRules(), ...s.settings.rules } }
   for (const e of Object.values(s.entities) as any[]) {
     if (e.kind !== 'building') continue
     e.recipe = BUILDINGS[e.type as BuildingType]?.recipes?.[0] ?? null
+    e.autoSells = []
     if (e.type === 'marketStall') for (const item of VISITOR_MENU) if (!e.sells.includes(item)) e.sells.push(item)
   }
   syncProgressQuietly(s)

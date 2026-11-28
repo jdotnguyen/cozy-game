@@ -266,7 +266,8 @@ describe('upgrading version 3 towns', () => {
     const stall = Object.values(s.entities).find((e) => e.kind === 'building' && e.type === 'marketStall') as any
     expect(stall.sells).toContain('bread')
     expect(stall.sells).toContain('plank')
-    expect(s.visitors).toEqual({ next: {}, day: 0, today: 0, servedToday: 0 })
+    expect(s.visitors).toMatchObject({ today: 0, servedToday: 0 })
+    expect(s.visitors.next.road).toBeGreaterThanOrEqual(s.tick) // the first visitor is scheduled, not yet here
     expect(s.settings.rules.maxVisitors).toBe(8)
     expect(s.settings.rules.keepLevel).toBe(40)
     for (const e of Object.values(s.entities)) if (e.kind === 'building') expect(e.recipe).toBeNull()
@@ -310,7 +311,8 @@ describe('format 4 new towns', () => {
   it('a new town has visitors, the new rules and recipe fields', () => {
     const s = newGame({ ...defaultSettings("FORMAT-4"), starterTown: true })
     expect(s.formatVersion).toBe(4)
-    expect(s.visitors).toEqual({ next: {}, day: 0, today: 0, servedToday: 0 })
+    expect(s.visitors).toMatchObject({ today: 0, servedToday: 0 })
+    expect(s.visitors.next.road).toBeGreaterThanOrEqual(s.tick) // the first visitor is scheduled, not yet here
     expect(s.settings.rules).toMatchObject({ maxVisitors: 8, keepLevel: 40 })
     for (const e of Object.values(s.entities)) if (e.kind === 'building') expect(e).toHaveProperty('recipe')
   })

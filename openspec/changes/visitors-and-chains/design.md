@@ -205,7 +205,7 @@ Visitors don't block walking, as residents don't.
 - **Tourism sources:** `visitors` adds 1 point per visitor and `visitorsServed` 1 more. Buildings add the values in Decision 3, so every building adds to a bar, as the spec requires.
 - **Notebook goals:**
   - "Bake 10 bread": `made:bread`, Industry, small.
-  - "Welcome 10 visitors": `visitors`, Tourism, medium.
+  - "Welcome 10 visitors": `visitors`, Tourism, small. Both new goals are small: the Notebook's coins now total 208, so its test bound rises from 5 to 6 land purchases.
   - Both go after "Have 4 residents working" and before "Build a townhouse".
 - **Tracking:**
   - bakeBread: a bakery if built, else the Build button.
