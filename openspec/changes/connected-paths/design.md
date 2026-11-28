@@ -46,7 +46,7 @@ A new render-side module, `src/render/pathKerbs.ts`, has no three.js. Given the 
 
 - **Joins:** a neighbour joins if it is a path tile, a road tile, or a tile whose occupant is the Town Square. Off-map tiles don't join.
 - **Edge kerb:** placed on each of the four sides whose neighbour does not join.
-- **Corner cap:** placed at a corner when both sides beside it join but the diagonal tile does not. This keeps the kerb line unbroken around inner corners: at the turn of an L-shaped lane, and on the inside of wide streets.
+- **Corner cap:** placed at a corner when both tiles beside it are paths but the diagonal tile does not join. Those two paths each have a kerb running into the corner, and the cap joins them, so the kerb line stays unbroken at the turn of an L-shaped lane or a T. Beside road or square there is no kerb to meet, so no cap (review fix).
 - **Outer corners** need nothing extra: the two full-length strips overlap there.
 
 Everything is a function of the floor and occupants, with no hashing or chance, so the same town always looks the same (spec: Paths join up).
@@ -77,6 +77,8 @@ None of these changes a footprint, and the moved crate's new tile is free. The l
 **World check.** It runs over the existing many-seeds sample. It reads the placed buildings' world rotations and the map's floor and occupants, and checks the same two rules. This catches a mistake in the fitting maths, for example a mirror that flips the wrong rotations, which the frame check can't see.
 
 ## Risks / Trade-offs
+
+- [Raised kerbs (top at 0.055 of a tile) hide flat ground overlays drawn lower: the brush marker, the placement footprint, the forester ring, the owned-land border] → Those overlays sit at `OVERLAY_Y` (0.07), above the kerb tops (review fix).
 
 - [The drawn slab looks flatter or plainer than the textured model] → The colours come from the model's own texture. The lineup scene gets a row of path shapes (straight, L, T, crossing, 2-wide, 3×3 plaza, a path meeting the road and the square), and kerb width and height are tuned there before the browser check.
 - [Rebuilding instances on every `navVersion` bump costs time on large painted towns] → At most 4 kerbs and 4 caps per path tile, and the road already rebuilds the same way. The pure function runs in linear time over the floor.
