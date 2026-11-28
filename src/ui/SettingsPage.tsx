@@ -2,6 +2,7 @@
 // the town's save and changed through sim commands (settings spec; design.md, Decision 13).
 import { useState } from 'react'
 import { jsonEqual, useSession, useSimSelector } from '../game/hooks'
+import { resetTips, setShowTips, useTips } from '../game/tips'
 import { DEFAULT_PREFS, setPrefs, usePrefs, type Prefs } from '../game/settings'
 import type { WorldSettings } from '../sim'
 import { TOWN_SETTINGS, type TownSetting } from '../sim/townSettings'
@@ -67,6 +68,30 @@ export function TownSettingControls({ values, onChange }: { values: WorldSetting
   )
 }
 
+/** Show tips switch and Reset tips (tips spec); both are kept on this device. */
+function TipSettings() {
+  const { show } = useTips()
+  const [result, setResult] = useState<string | null>(null)
+  return (
+    <div className="setting">
+      <div className="head">
+        <span className="grow">Show tips</span>
+        <input type="checkbox" aria-label="Show tips" checked={show} onChange={(e) => setShowTips(e.target.checked)} />
+        <button
+          type="button"
+          onClick={() => {
+            const n = resetTips()
+            setResult(`${n} ${n === 1 ? 'tip' : 'tips'} reset`)
+          }}
+        >
+          Reset tips
+        </button>
+      </div>
+      <div className="desc">Little hints the first time something happens. {result ?? 'Reset shows them all again.'}</div>
+    </div>
+  )
+}
+
 export function SettingsPage({ onClose }: { onClose: () => void }) {
   const session = useSession()
   const prefs = usePrefs()
@@ -103,6 +128,7 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
               </Row>
             )
           })}
+          <TipSettings />
         </>
       ) : (
         <>

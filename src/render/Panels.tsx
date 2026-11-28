@@ -5,6 +5,7 @@ import { joblessResidents, workplaceInfo } from '../game/workplaceInfo'
 import { ITEMS, TUNING, type BuildingEntity, type Entity, type ItemKind, type ResidentEntity } from '../sim'
 import { BUILDINGS } from '../sim/buildings'
 import { priceOf } from '../sim/features/economy'
+import { isAnywherePanel } from '../game/manage'
 import { PANEL_REACH } from '../sim/features/storage'
 import { QUIRK_TEXT, residentStatus, ROLE_NAMES } from '../sim/features/workers'
 import { roleOf } from '../sim/features/workplaces'
@@ -26,7 +27,7 @@ export function InWorldPanel() {
     const s = session.state()
     const e = s.entities[id]
     const p = s.players[session.playerId]
-    if (!e || !p || (session.ui.mode.kind === 'play' && distanceToEntity(e, p.x, p.z) > PANEL_REACH + 1)) session.setUi({ panel: null })
+    if (!e || !p || (session.ui.mode.kind === 'play' && !isAnywherePanel(session, id) && distanceToEntity(e, p.x, p.z) > PANEL_REACH + 1)) session.setUi({ panel: null })
   })
   if (!panelId) return null
   return <PanelFor id={panelId} />

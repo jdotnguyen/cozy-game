@@ -3,7 +3,12 @@ import { setMode } from '../game/modes'
 import { ITEMS, type BuildingType, type ItemKind } from '../sim'
 import { BUILD_MENU, BUILDINGS } from '../sim/buildings'
 import { countItem } from '../sim/inventory'
+import { goalTarget } from '../game/tracking'
+import { decorDef } from '../sim/decor'
+import { abilityLabel, hasAbility } from '../sim/tiers'
+import { decorChoice, decorGroups, parseBuildChoice } from './buildModel'
 import { itemIcon } from './icons'
+import './build.css'
 
 function costText(type: BuildingType): string {
   const def = BUILDINGS[type]
@@ -21,9 +26,17 @@ export function BuildMenu() {
     return p ? { bench: countItem(p.backpack, 'bench'), birdhouse: countItem(p.backpack, 'birdhouse'), fence: countItem(p.backpack, 'fence') } : {}
   }, jsonEqual)
   const sandbox = useSimSelector((s) => s.settings.everythingUnlocked)
+  const groups = useSimSelector((s) => decorGroups(s), jsonEqual)
+  const canPlant = useSimSelector((s) => hasAbility(s, 'plantingBrush'))
+  // The tracked goal's build/tool target gets a mark in the menu (objective-tracking spec).
+  const tracked = useUi((u) => u.tracked)
+  const target = useSimSelector((s) => (tracked ? goalTarget(s, tracked, session.playerId) : null), jsonEqual)
+  const markType = target?.kind === 'build' ? target.building : null
+  const markTool = target?.kind === 'tool' ? target.tool : null
+  const mark = (on: boolean) => (on ? ' tracked' : '')
   if (mode.kind === 'play') return null
-  const tool = (label: string, active: boolean, onClick: () => void, hint?: string) => (
-    <button type="button" className={`build-item ${active ? 'on' : ''}`} onClick={onClick}>
+  const tool = (label: string, active: boolean, onClick: () => void, hint?: string, toolKey?: string) => (
+    <button type="button" className={`build-item ${active ? 'on' : ''}${mark(markTool !== null && toolKey === markTool)}`} onClick={onClick}>
       <span>{label}</span>
       {hint && <span className="cost">{hint}</span>}
     </button>
@@ -47,7 +60,7 @@ export function BuildMenu() {
           <button
             key={type}
             type="button"
-            className={`build-item ${mode.kind === 'build' && mode.building === type ? 'on' : ''}`}
+            className={`build-item ${mode.kind === 'build' && mode.building === type ? 'on' : ''}${mark(markType === type)}`}
             onClick={() => setMode(session, { kind: 'build', building: type, rot: mode.kind === 'build' ? mode.rot : 0 })}
           >
             <span>
@@ -60,13 +73,54 @@ export function BuildMenu() {
       })}
       <h3>Tools</h3>
       {tool('✋ Move building', mode.kind === 'move', () => setMode(session, { kind: 'move', id: null, rot: 0 }), 'Click a building, then click where it goes')}
-      {tool('🟫 Paint path', mode.kind === 'paint' && mode.floor === 'path', () => setMode(session, { kind: 'paint', floor: 'path' }), `${itemIcon('stone')} 1 per tile · faster walking`)}
+      {tool('🟫 Paint path', mode.kind === 'paint' && mode.floor === 'path', () => setMode(session, { kind: 'paint', floor: 'path' }), `${itemIcon('stone')} 1 per tile · faster walking`, 'path')}
       {tool('🛣️ Paint road', mode.kind === 'paint' && mode.floor === 'road', () => setMode(session, { kind: 'paint', floor: 'road' }), `${itemIcon('stone')} 1 per tile · where visitors arrive`)}
-      {tool('🌷 Paint flowerbed', mode.kind === 'paint' && mode.floor === 'flowerbed', () => setMode(session, { kind: 'paint', floor: 'flowerbed' }), `${itemIcon('plank')} 1 ${itemIcon('sapling')} 1 per tile`)}
+      {tool('🌷 Paint flowerbed', mode.kind === 'paint' && mode.floor === 'flowerbed', () => setMode(session, { kind: 'paint', floor: 'flowerbed' }), `${itemIcon('plank')} 1 ${itemIcon('sapling')} 1 per tile`, 'flowerbed')}
       {tool('🧹 Remove', mode.kind === 'paint' && mode.floor === 'none', () => setMode(session, { kind: 'paint', floor: 'none' }), 'Paths, road, flowerbeds, decorations (refunded)')}
-      {!sandbox && tool('🗺️ Buy land', mode.kind === 'land', () => setMode(session, { kind: 'land' }))}
+      {!sandbox && tool('🗺️ Buy land', mode.kind === 'land', () => setMode(session, { kind: 'land' }), undefined, 'land')}
+      {canPlant ? (
+        tool('🌱 Plant saplings', mode.kind === 'paint' && mode.floor === 'sapling', () => setMode(session, { kind: 'paint', floor: 'sapling' }), `Drag to plant · ${itemIcon('sapling')} 1 per tile`)
+      ) : (
+        <button type="button" className="build-item locked" disabled>
+          <span>🔒 Plant saplings</span>
+          <span className="cost">Unlocks at {abilityLabel('plantingBrush')}</span>
+        </button>
+      )}
+      <h3>Decorations</h3>
+      {groups.map((g) =>
+        g.unlocked ? (
+          <details key={g.set} className="decor-set">
+            <summary>{g.name}</summary>
+            {g.pieces.map((p) => {
+              const choice = decorChoice(p.id)
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  className={`build-item ${mode.kind === 'build' && mode.building === choice ? 'on' : ''}${p.affordable ? '' : ' poor'}`}
+                  onClick={() => setMode(session, { kind: 'build', building: choice, rot: mode.kind === 'build' ? mode.rot : 0 })}
+                >
+                  <span>{p.name}</span>
+                  <span className="cost">{p.price} coins{p.affordable ? '' : ' · not enough coins'}</span>
+                </button>
+              )
+            })}
+          </details>
+        ) : (
+          <div key={g.set} className="decor-set locked">
+            <span>🔒 {g.name}</span>
+            <span className="cost">Unlocks at {g.unlockedBy}</span>
+          </div>
+        ),
+      )}
     </div>
   )
+}
+
+function decorPrice(building: string): string {
+  const { decor } = parseBuildChoice(building)
+  const def = decor ? decorDef(decor) : undefined
+  return def ? ` (${def.price} coins)` : ''
 }
 
 export function BuildHint() {
@@ -74,11 +128,11 @@ export function BuildHint() {
   if (mode.kind === 'play') return null
   const text =
     mode.kind === 'build' && mode.building
-      ? 'Click to place · R rotate · WASD / right-drag to pan · B to finish'
+      ? `Click to place${decorPrice(mode.building)} · R rotate · WASD / right-drag to pan · B to finish`
       : mode.kind === 'move'
         ? mode.id ? 'Click to drop it · R rotate' : 'Click a building to move it'
         : mode.kind === 'paint'
-          ? 'Click or drag to paint'
+          ? mode.floor === 'sapling' ? 'Drag over free grass to plant saplings' : 'Click or drag to paint'
           : 'Pick something to build · WASD / right-drag to pan · B to finish'
   return <div className="hint">{text}</div>
 }

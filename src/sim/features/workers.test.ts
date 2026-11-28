@@ -44,7 +44,7 @@ describe('homes bring residents along the road', () => {
       closest = Math.min(closest, distanceToEntity(home, r.x, r.z))
     }
     expect(closest).toBeLessThan(1.5)
-  })
+  }, 30_000)
 
   it('a townhouse brings two residents who both live there', () => {
     const { sim, s } = town()

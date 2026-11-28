@@ -1,6 +1,7 @@
 // Keyboard input -> commands. WASD (and arrows) move relative to the screen, E interacts
 // (repeating while held), B toggles build mode, F manages the workplace in reach, J toggles the jobs
-// board, 1-8 select a backpack slot, X drops the active stack.
+// board, T the Town panel, H travels to the square, C copies a building, 1-8 select a backpack slot,
+// X drops the active stack.
 import { useEffect } from 'react'
 import type { Session } from './session'
 
@@ -18,6 +19,12 @@ export interface KeyHandlers {
   onNotebook(): void
   onManage(): void
   onJobs(): void
+  /** T: the Town panel. */
+  onTown(): void
+  /** H: quick travel to the Town Square. */
+  onTravel(): void
+  /** C: copy the building faced or hovered. */
+  onCopy(): void
 }
 
 export function useKeyboard(session: Session, h: KeyHandlers): void {
@@ -58,6 +65,7 @@ export function useKeyboard(session: Session, h: KeyHandlers): void {
       if (typing(e)) return
       if (e.code === 'Escape') { h.onEscape(); return }
       if (session.ui.paused) return
+      if (e.ctrlKey || e.metaKey || e.altKey) return // browser shortcuts (Ctrl+C, Cmd+H) are not game keys
       if (MOVE[e.code]) {
         held.add(e.code)
         sendMove()
@@ -84,6 +92,15 @@ export function useKeyboard(session: Session, h: KeyHandlers): void {
           break
         case 'KeyJ':
           h.onJobs()
+          break
+        case 'KeyT':
+          h.onTown()
+          break
+        case 'KeyH':
+          h.onTravel()
+          break
+        case 'KeyC':
+          h.onCopy()
           break
         case 'KeyX': {
           const p = session.state().players[session.playerId]

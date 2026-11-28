@@ -14,7 +14,7 @@ const SIZES: { id: MapSize; label: string }[] = [
 ]
 
 export function SetupScreen({ onStart, onBack }: { onStart: (settings: WorldSettings) => void; onBack: () => void }) {
-  const [settings, setSettings] = useState<WorldSettings>(() => defaultSettings(randomSeed()))
+  const [settings, setSettings] = useState<WorldSettings>(() => ({ ...defaultSettings(randomSeed()), starterTown: true }))
   const [seedText, setSeedText] = useState(settings.seed)
   const preview = useMemo(() => newGame(settings), [settings])
   const set = (patch: Partial<WorldSettings>) => setSettings((s) => ({ ...s, ...patch }))
@@ -82,6 +82,10 @@ export function SetupScreen({ onStart, onBack }: { onStart: (settings: WorldSett
                 ))}
               </div>
             </fieldset>
+            <label className="check">
+              <input type="checkbox" checked={settings.starterTown} onChange={(e) => set({ starterTown: e.target.checked })} />
+              Start with a small town
+            </label>
             <label className="check">
               <input type="checkbox" checked={settings.everythingUnlocked} onChange={(e) => set({ everythingUnlocked: e.target.checked })} />
               Start with everything unlocked

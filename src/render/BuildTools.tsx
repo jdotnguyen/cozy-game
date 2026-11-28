@@ -3,22 +3,25 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber'
 import { useMemo, useRef, useState } from 'react'
 import * as THREE from 'three'
 import { useSession, useSimSelector, useUi, jsonEqual } from '../game/hooks'
-import { setMode } from '../game/modes'
+import { setHoveredBuilding, setMode } from '../game/modes'
 import type { BuildingType, GameState, Rotation } from '../sim'
 import { BUILDINGS, rotatedSize } from '../sim/buildings'
 import { TUNING } from '../sim/tuning'
 import { placementProblem } from '../sim/features/building'
+import { decorDef } from '../sim/decor'
+import { NOT_ENOUGH_COINS } from '../sim/features/decorations'
 import { buyableAreas, landPrice } from '../sim/features/land'
 import { screenToWorld } from '../sim/features/movement'
 import { inBounds } from '../sim/world'
+import { lineTiles, parseBuildChoice } from '../ui/buildModel'
 import { BuildingVisual, rotToYaw } from './Buildings'
 import { GHOST, GhostGroup } from './Ghost'
 
 const PAN_SPEED = 18 // tiles per second at default zoom
 
 /** Footprint origin so the footprint is centred on the cursor. */
-function originFor(type: BuildingType, rot: number, px: number, pz: number): [number, number] {
-  const [w, d] = rotatedSize(type, rot)
+function originFor(type: BuildingType, rot: number, px: number, pz: number, decor?: string): [number, number] {
+  const [w, d] = rotatedSize(type, rot, decor)
   return [Math.floor(px - w / 2 + 0.5), Math.floor(pz - d / 2 + 0.5)]
 }
 
@@ -83,6 +86,7 @@ export function BuildTools() {
   const mode = useUi((u) => u.mode)
   const [cursor, setCursor] = useState<[number, number] | null>(null)
   const [stroke, setStroke] = useState<number[]>([])
+  const lastTile = useRef<[number, number] | null>(null)
   const drag = useRef<{ button: number; start: THREE.Vector3; pan: { x: number; z: number } } | null>(null)
   const mapW = useSimSelector((s) => s.map.w)
 
@@ -99,9 +103,15 @@ export function BuildTools() {
     const t = tileAt(e.point)
     if (!cursor || cursor[0] !== t[0] || cursor[1] !== t[1]) setCursor(t)
     const onMap = inBounds(session.state(), t[0], t[1]) // off-map tiles would wrap to the next row
+    const occ = onMap ? session.state().map.occupant[t[1] * mapW + t[0]] : ''
+    const hovered = occ ? session.state().entities[occ] : undefined
+    setHoveredBuilding(hovered?.kind === 'building' ? hovered.id : null)
     if (onMap && d && d.button === 0 && mode.kind === 'paint') {
-      const i = t[1] * mapW + t[0]
-      if (!stroke.includes(i)) setStroke((s) => [...s, i])
+      // Fill the line from the last painted tile so a fast drag leaves no gaps.
+      const last = lastTile.current ?? t
+      lastTile.current = t
+      const add = lineTiles(last[0], last[1], t[0], t[1], mapW)
+      setStroke((s) => [...s, ...add.filter((i) => !s.includes(i))])
     }
   }
 
@@ -116,8 +126,10 @@ export function BuildTools() {
     if (!inBounds(s, tx, tz)) return
     if (mode.kind === 'build' && mode.building) {
       // Same input as the preview (the tile centre), so the building lands where the ghost was.
-      const [x, z] = originFor(mode.building as BuildingType, mode.rot, tx + 0.5, tz + 0.5)
-      session.send({ type: 'placeBlueprint', building: mode.building as BuildingType, x, z, rot: mode.rot as Rotation })
+      const choice = parseBuildChoice(mode.building)
+      const [x, z] = originFor(choice.type as BuildingType, mode.rot, tx + 0.5, tz + 0.5, choice.decor)
+      if (choice.decor) session.send({ type: 'placeDecoration', decor: choice.decor, x, z, rot: mode.rot as Rotation })
+      else session.send({ type: 'placeBlueprint', building: choice.type as BuildingType, x, z, rot: mode.rot as Rotation })
     } else if (mode.kind === 'move') {
       if (!mode.id) {
         const occ = s.map.occupant[tz * s.map.w + tx]
@@ -126,7 +138,7 @@ export function BuildTools() {
       } else {
         const b = s.entities[mode.id]
         if (b?.kind === 'building') {
-          const [x, z] = originFor(b.type, mode.rot, tx + 0.5, tz + 0.5)
+          const [x, z] = originFor(b.type, mode.rot, tx + 0.5, tz + 0.5, b.decor)
           session.send({ type: 'moveBuilding', id: b.id, x, z, rot: mode.rot as Rotation })
           setMode(session, { kind: 'move', id: null, rot: 0 })
         }
@@ -135,11 +147,12 @@ export function BuildTools() {
       // The remove brush also picks up decorations.
       const occ = s.map.occupant[tz * s.map.w + tx]
       const ent = occ ? s.entities[occ] : undefined
-      if (mode.floor === 'none' && ent?.kind === 'building' && BUILDINGS[ent.type].decoration) {
+      if (mode.floor === 'none' && ent?.kind === 'building' && (ent.type === 'decor' || BUILDINGS[ent.type].decoration)) {
         session.send({ type: 'pickUpBuilding', id: ent.id })
         drag.current = null
         return
       }
+      lastTile.current = [tx, tz]
       setStroke([tz * s.map.w + tx])
     }
   }
@@ -147,8 +160,10 @@ export function BuildTools() {
   const onUp = () => {
     const d = drag.current
     drag.current = null
+    lastTile.current = null
     if (d?.button === 0 && mode.kind === 'paint' && stroke.length) {
-      session.send({ type: 'paintFloor', floor: mode.floor, tiles: stroke })
+      if (mode.floor === 'sapling') session.send({ type: 'plantSaplings', tiles: stroke })
+      else session.send({ type: 'paintFloor', floor: mode.floor, tiles: stroke })
       setStroke([])
     }
   }
@@ -164,33 +179,34 @@ export function BuildTools() {
         onPointerMove={onMove}
         onPointerDown={onDown}
         onPointerUp={onUp}
-        onPointerLeave={() => setCursor(null)}
+        onPointerLeave={() => { setCursor(null); setHoveredBuilding(null) }}
         onContextMenu={(e) => e.nativeEvent.preventDefault()}
         name="build-plane"
       >
         <planeGeometry args={[size + 20, size + 20]} />
         <meshBasicMaterial />
       </mesh>
-      {cursor && mode.kind === 'build' && mode.building && <PlacementPreview type={mode.building as BuildingType} rot={mode.rot} cursor={cursor} />}
+      {cursor && mode.kind === 'build' && mode.building && <PlacementPreview choice={mode.building} rot={mode.rot} cursor={cursor} />}
       {cursor && mode.kind === 'move' && mode.id && <MovePreview id={mode.id} rot={mode.rot} cursor={cursor} />}
-      {mode.kind === 'paint' && <TileMarker tiles={stroke.length ? stroke : cursor ? [cursor[1] * size + cursor[0]] : []} color={mode.floor === 'none' ? '#ff8a7a' : mode.floor === 'path' ? '#f4d6a8' : mode.floor === 'road' ? '#c9c3b5' : '#f7a8d0'} />}
+      {mode.kind === 'paint' && <TileMarker tiles={stroke.length ? stroke : cursor ? [cursor[1] * size + cursor[0]] : []} color={mode.floor === 'none' ? '#ff8a7a' : mode.floor === 'sapling' ? '#9bd37a' : mode.floor === 'path' ? '#f4d6a8' : mode.floor === 'road' ? '#c9c3b5' : '#f7a8d0'} />}
       {mode.kind === 'move' && !mode.id && cursor && <TileMarker tiles={[cursor[1] * size + cursor[0]]} color="#9fd3ff" />}
       {mode.kind === 'land' && <LandLabels />}
     </>
   )
 }
 
-function PlacementPreview({ type, rot, cursor }: { type: BuildingType; rot: number; cursor: [number, number] }) {
-  const session = useSession()
-  const [x, z] = originFor(type, rot, cursor[0] + 0.5, cursor[1] + 0.5)
-  const [w, d] = rotatedSize(type, rot)
-  const problem = useSimSelector((s) => placementProblem(s, type, x, z, rot))
-  void session
+function PlacementPreview({ choice, rot, cursor }: { choice: string; rot: number; cursor: [number, number] }) {
+  const { type: rawType, decor } = parseBuildChoice(choice)
+  const type = rawType as BuildingType
+  const [x, z] = originFor(type, rot, cursor[0] + 0.5, cursor[1] + 0.5, decor)
+  const [w, d] = rotatedSize(type, rot, decor)
+  const price = decor ? decorDef(decor)?.price ?? 0 : 0
+  const problem = useSimSelector((s) => placementProblem(s, type, x, z, rot, undefined, decor) ?? (decor && s.coins < price ? NOT_ENOUGH_COINS : null))
   return (
     <group position={[x + w / 2, 0, z + d / 2]}>
       <group rotation-y={rotToYaw(rot)}>
         <GhostGroup material={problem ? GHOST.invalid : GHOST.valid}>
-          <BuildingVisual type={type} variant={0} lightOn={false} />
+          <BuildingVisual type={type} variant={0} lightOn={false} decor={decor} />
         </GhostGroup>
       </group>
       <mesh rotation-x={-Math.PI / 2} position={[0, 0.04, 0]}>
@@ -210,21 +226,21 @@ function PlacementPreview({ type, rot, cursor }: { type: BuildingType; rot: numb
 function MovePreview({ id, rot, cursor }: { id: string; rot: number; cursor: [number, number] }) {
   const b = useSimSelector((s) => {
     const e = s.entities[id]
-    return e?.kind === 'building' ? { type: e.type, variant: e.variant } : null
+    return e?.kind === 'building' ? { type: e.type, variant: e.variant, decor: e.decor } : null
   }, jsonEqual)
   const problem = useSimSelector((s) => {
     const e = s.entities[id]
     if (e?.kind !== 'building') return 'Gone'
-    const [x, z] = originFor(e.type, rot, cursor[0] + 0.5, cursor[1] + 0.5)
-    return placementProblem(s, e.type, x, z, rot, id)
+    const [x, z] = originFor(e.type, rot, cursor[0] + 0.5, cursor[1] + 0.5, e.decor)
+    return placementProblem(s, e.type, x, z, rot, id, e.decor)
   })
   if (!b) return null
-  const [x, z] = originFor(b.type, rot, cursor[0] + 0.5, cursor[1] + 0.5)
-  const [w, d] = rotatedSize(b.type, rot)
+  const [x, z] = originFor(b.type, rot, cursor[0] + 0.5, cursor[1] + 0.5, b.decor)
+  const [w, d] = rotatedSize(b.type, rot, b.decor)
   return (
     <group position={[x + w / 2, 0, z + d / 2]} rotation-y={rotToYaw(rot)}>
       <GhostGroup material={problem ? GHOST.invalid : GHOST.valid}>
-        <BuildingVisual type={b.type} variant={b.variant} lightOn={false} />
+        <BuildingVisual type={b.type} variant={b.variant} lightOn={false} decor={b.decor} />
       </GhostGroup>
       {b.type === 'foresterHut' && <RadiusRing />}
     </group>

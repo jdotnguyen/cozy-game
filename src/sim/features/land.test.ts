@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { serialize } from '../index'
 import { exec, makeSim, P, rejection } from '../testing'
+import { DECOR_SETS, setPieces } from '../decor'
+import type { AbilityId } from '../types'
 import { areaBordersOwned, buyableAreas, landPrice } from './land'
+import { hasAbility, unlockedDecorSets } from './progression'
+
+const ALL_ABILITIES: AbilityId[] = ['fasterPaths', 'manageAnywhere', 'plantingBrush', 'autoPickup', 'copyBuilding', 'quickTravel']
 
 describe('land ownership', () => {
   it('starts with only the 2x2 starting claim owned, containing spawn', () => {
@@ -52,5 +57,37 @@ describe('land ownership', () => {
     const s = makeSim('SANDBOX', { everythingUnlocked: true }).getState()
     expect(s.land.owned.every(Boolean)).toBe(true)
     expect(buyableAreas(s)).toEqual([])
+  })
+})
+
+describe('everything unlocked (task 3.5)', () => {
+  it('Sandbox abilities: every decoration set is in the build menu and every tier ability works from the start', () => {
+    const sim = makeSim('SANDBOX-ABILITIES', { everythingUnlocked: true })
+    const s = sim.getState()
+    expect(unlockedDecorSets(s)).toEqual(Object.keys(DECOR_SETS))
+    for (const id of ALL_ABILITIES) expect(hasAbility(s, id), id).toBe(true)
+    // Quick travel works on day one.
+    const p = s.players[P]!
+    p.x = 3.5
+    p.z = 3.5
+    expect(rejection(exec(sim, { type: 'travelToSquare', playerId: P }))).toBeUndefined()
+    expect(Math.hypot(p.x - 3.5, p.z - 3.5)).toBeGreaterThan(10)
+    // A tier-5 set can be placed at once.
+    s.coins = 100
+    const piece = setPieces('campsite')[1]!
+    let placed = false
+    for (let r = 3; r < 12 && !placed; r++) placed = !rejection(exec(sim, { type: 'placeDecoration', playerId: P, decor: piece, x: s.map.spawnX + r, z: s.map.spawnZ - r, rot: 0 }))
+    expect(placed).toBe(true)
+  })
+
+  it('bars and the town level still rise and celebrate in sandbox', () => {
+    const sim = makeSim('SANDBOX-BARS', { everythingUnlocked: true })
+    const s = sim.getState()
+    const before = s.progress.best.culture
+    s.notebook.stats['crafted'] = 10
+    sim.drainEvents()
+    for (let i = 0; i < 21; i++) sim.tick()
+    expect(s.progress.best.culture).toBeGreaterThan(before)
+    expect(sim.drainEvents().some((e) => e.type === 'tierReached' && e.bar === 'culture')).toBe(true)
   })
 })

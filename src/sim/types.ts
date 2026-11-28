@@ -27,6 +27,24 @@ export type BuildingType =
   | 'courierPost'
   | 'townhouse'
   | 'townSquare'
+  /** Every decoration piece is one building type; the piece is the entity's `decor` (design.md, Decision 4). */
+  | 'decor'
+
+/** A decoration piece id (keys of DECOR in features/decorations). */
+export type DecorId = string
+
+/** The six town bars (town-progression spec). */
+export type Bar = 'comfort' | 'commerce' | 'nature' | 'industry' | 'culture' | 'tourism'
+export const BARS: readonly Bar[] = ['comfort', 'commerce', 'nature', 'industry', 'culture', 'tourism']
+
+/** Real unlocks granted by a bar tier (design.md, Decision 9). */
+export type AbilityId = 'fasterPaths' | 'manageAnywhere' | 'plantingBrush' | 'autoPickup' | 'copyBuilding' | 'quickTravel'
+
+/** What a bar tier gives (design.md, Decision 3). `later`: a placeholder until a later change ships it. */
+export type TierReward =
+  | { kind: 'decor'; set: string }
+  | { kind: 'ability'; id: AbilityId }
+  | { kind: 'later'; name: string; change: string }
 
 /** 0..3 quarter turns clockwise. */
 export type Rotation = 0 | 1 | 2 | 3
@@ -46,6 +64,8 @@ export interface WorldSettings {
   notebookHidden: boolean
   playerCharacter: string
   townName: string
+  /** Created with "Start with a small town" (starter-town spec). Older saves are false. */
+  starterTown: boolean
   /** "This town" settings (settings spec), changed through setTownSetting. */
   rules: TownRules
 }
@@ -108,6 +128,8 @@ export interface PileEntity {
   z: number
   item: ItemKind
   qty: number
+  /** Dropped by this player, who won't pick it up by walking over it until they have stepped away. */
+  droppedBy?: PlayerId
 }
 
 export interface BuildingEntity {
@@ -148,6 +170,8 @@ export interface BuildingEntity {
   /** Request board: its open requests. */
   requests: Request[]
   requestRefill: number
+  /** Decorations (type 'decor'): which piece this is. */
+  decor?: DecorId
 }
 
 export interface BlueprintEntity {
@@ -255,8 +279,20 @@ export interface NotebookState {
   stats: Record<string, number>
 }
 
+/** The town bars, tiers and level (town-progression spec; design.md, Decisions 1, 3 and 10). */
+export interface ProgressState {
+  /** Each bar's highest value ever reached: tiers come from this, so it never drops. */
+  best: Record<Bar, number>
+  /** Bar points from claimed Notebook goals. */
+  bonus: Record<Bar, number>
+  /** Highest tier of each bar whose gift and card have been given. */
+  rewarded: Record<Bar, number>
+  level: number
+  stars: number
+}
+
 export interface GameState {
-  formatVersion: 2
+  formatVersion: 3
   tick: number
   settings: WorldSettings
   rng: RngState
@@ -281,14 +317,14 @@ export interface GameState {
   players: Record<PlayerId, Player>
   entities: Record<EntityId, Entity>
   coins: number
-  charm: number
+  progress: ProgressState
   /** Open vacancies, oldest first. */
   vacancies: Vacancy[]
   /** The town delivery queue, oldest first. */
   deliveries: Delivery[]
   nextJobId: number
   /** The Town Square and where the road meets the map edge (tile index; null when there is no road). */
-  town: { squareId: EntityId | null; roadEntry: number | null }
+  town: { squareId: EntityId | null; roadEntry: number | null; /** The starter town was asked for but didn't fit: noticed on the first tick. */ starterMissing?: true }
   /** Buildings the player has unlocked in the build menu. */
   unlockedBuildings: BuildingType[]
   notebook: NotebookState
@@ -325,6 +361,9 @@ export type Command =
   | { type: 'setTownSetting'; playerId: PlayerId; key: string; value: number | boolean }
   | { type: 'claimGoal'; playerId: PlayerId; goalId: string }
   | { type: 'setNotebookHidden'; playerId: PlayerId; hidden: boolean }
+  | { type: 'placeDecoration'; playerId: PlayerId; decor: DecorId; x: number; z: number; rot: Rotation }
+  | { type: 'plantSaplings'; playerId: PlayerId; tiles: number[] }
+  | { type: 'travelToSquare'; playerId: PlayerId }
 
 export type CommandType = Command['type']
 
@@ -350,4 +389,7 @@ export type SimEvent =
   | { type: 'requestFulfilled'; reward: number }
   | { type: 'areaBought'; area: number }
   | { type: 'goalCompleted'; goalId: string }
+  | { type: 'tierReached'; bar: Bar; tier: number; reward: TierReward; gift: number }
+  | { type: 'levelUp'; level: number; gift: number }
+  | { type: 'star'; n: number; gift: number }
   | { type: 'openPanel'; playerId: PlayerId; targetId: EntityId }

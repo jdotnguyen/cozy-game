@@ -32,6 +32,7 @@ export function sellAt(s: GameState, stall: BuildingEntity, item: ItemKind, qty:
   earn(s, coins, stall.x + stall.w / 2, stall.z + stall.d / 2, ctx)
   stall.today += coins
   stat(s, `sold:${item}`, qty)
+  stat(s, 'earned:sales', coins)
   return coins
 }
 

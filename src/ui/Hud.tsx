@@ -3,15 +3,20 @@ import { jsonEqual, useSession, useSimSelector, useUi } from '../game/hooks'
 import { SettingsPage } from './SettingsPage'
 import { ITEMS } from '../sim'
 import { GOALS, visibleGoals } from '../sim/features/notebook'
+import { BAR_NAMES } from '../sim/features/progression'
 import { clockText, dayNumber, phaseOf, timeOfDay } from '../sim/time'
+import { toggleBuild } from '../game/modes'
+import { goalTarget, needsBuildButton, trackGoal } from '../game/tracking'
+import { seenTipsByTopic, useTips } from '../game/tips'
 import { itemIcon } from './icons'
+import { BAR_ICONS, claimText } from './progressLabels'
+import { LevelBadge } from './TownPanel'
 
 const PHASE_ICON = { night: '🌙', dawn: '🌅', day: '☀️', dusk: '🌇' } as const
 
-/** Coins, time of day and charm along the top (hud spec). */
+/** Coins, the town level badge and time of day along the top (hud spec). */
 export function TopBar() {
   const coins = useSimSelector((s) => s.coins)
-  const charm = useSimSelector((s) => s.charm)
   const clock = useSimSelector((s) => {
     const t = timeOfDay(s)
     return `${PHASE_ICON[phaseOf(t)]} Day ${dayNumber(s)} · ${clockText(t)}`
@@ -19,9 +24,31 @@ export function TopBar() {
   return (
     <div className="topbar" role="status" aria-label="Town status">
       <span className="stat" title="Coins">🪙 {coins}</span>
+      <LevelBadge />
       <span className="stat" title="Time of day">{clock}</span>
-      <span className="stat" title="Town charm">🌸 {charm}</span>
     </div>
+  )
+}
+
+/** A small Build button beside the backpack; it pulses while the tracked goal needs build mode. */
+export function BuildButton() {
+  const session = useSession()
+  const active = useUi((u) => u.mode.kind !== 'play')
+  const pulse = useSimSelector((s) => {
+    const id = session.ui.tracked
+    return !!id && needsBuildButton(goalTarget(s, id, session.playerId))
+  })
+  useUi((u) => u.tracked) // re-render when the tracked goal changes
+  return (
+    <button
+      type="button"
+      className={`build-button ${active ? 'active' : ''} ${pulse && !active ? 'pulse' : ''}`}
+      title="Build (B)"
+      aria-label="Build"
+      onClick={() => toggleBuild(session)}
+    >
+      🔨 Build
+    </button>
   )
 }
 
@@ -56,10 +83,13 @@ export function BackpackBar() {
 export function NotebookPanel() {
   const session = useSession()
   const open = useUi((u) => u.notebookOpen)
+  const tab = useUi((u) => u.notebookTab)
+  const tracked = useUi((u) => u.tracked)
+  const tips = useTips()
   const goals = useSimSelector(
     (s) =>
       visibleGoals(s).map((g) => ({
-        id: g.id, text: g.text, target: g.target, reward: g.reward,
+        id: g.id, text: g.text, target: g.target, reward: g.reward, bar: g.bar, boost: g.boost,
         progress: Math.min(g.target, g.progress(s)), done: !!s.notebook.completed[g.id],
       })),
     jsonEqual,
@@ -84,26 +114,66 @@ export function NotebookPanel() {
           –
         </button>
       </h3>
-      {allDone && <div className="goal done">All done. Your town runs itself! 🎉</div>}
-      {goals.map((g) => (
-        <div key={g.id} className={`goal ${g.done ? 'done' : ''}`}>
-          <span>{g.done ? '✅' : '⬜'}</span>
-          <span>{g.text}</span>
-          {g.done ? (
-            <button type="button" className="primary" onClick={() => session.send({ type: 'claimGoal', goalId: g.id })}>
-              +{g.reward} 🪙
-            </button>
-          ) : (
-            <span className="progress">
-              {g.progress}/{g.target}
-            </span>
-          )}
-        </div>
-      ))}
+      <div className="tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'goals'} className={tab === 'goals' ? 'on' : ''} onClick={() => session.setUi({ notebookTab: 'goals' })}>Goals</button>
+        <button type="button" role="tab" aria-selected={tab === 'guide'} className={tab === 'guide' ? 'on' : ''} onClick={() => session.setUi({ notebookTab: 'guide' })}>Guide</button>
+      </div>
+      {tab === 'goals' && (
+        <>
+          {allDone && <div className="goal done">All done. Your town runs itself! 🎉</div>}
+          {goals.map((g) => (
+            <div key={g.id} className={`goal ${g.done ? 'done' : ''} ${tracked === g.id ? 'tracked' : ''}`}>
+              <span>{g.done ? '✅' : '⬜'}</span>
+              <span title={BAR_NAMES[g.bar]}>{BAR_ICONS[g.bar]}</span>
+              <button
+                type="button"
+                className="goal-text"
+                aria-pressed={tracked === g.id}
+                title={tracked === g.id ? 'Stop tracking' : 'Track this goal'}
+                onClick={() => trackGoal(session, g.id)}
+              >
+                {tracked === g.id ? '📍 ' : ''}{g.text}
+              </button>
+              {g.done ? (
+                <button type="button" className="primary" onClick={() => session.send({ type: 'claimGoal', goalId: g.id })}>
+                  {claimText(g.reward, g.boost, g.bar)}
+                </button>
+              ) : (
+                <span className="progress">
+                  {g.progress}/{g.target}
+                </span>
+              )}
+            </div>
+          ))}
+        </>
+      )}
+      {tab === 'guide' && <Guide seenCount={tips.seenCount} />}
       <div className="key-help">
-        WASD move · E use · F manage · B build · J jobs · 1–8 pick slot · X drop · N notebook · Esc pause
+        WASD move · E use · F manage · B build · J jobs · 1–8 pick slot · X drop · N notebook · T town · Esc pause
       </div>
     </aside>
+  )
+}
+
+/** Every tip seen on this device, by topic, with its full text. */
+function Guide({ seenCount }: { seenCount: number }) {
+  const groups = seenTipsByTopic() // re-read when the seen count changes
+  void seenCount
+  if (!groups.length) return <div className="muted">Tips you come across will be kept here.</div>
+  return (
+    <div className="guide">
+      {groups.map((g) => (
+        <section key={g.topic}>
+          <h4>{g.topic}</h4>
+          {g.tips.map((t) => (
+            <div key={t.id} className="guide-tip">
+              <div>{t.text}</div>
+              <div className="muted" style={{ whiteSpace: 'pre-line' }}>{t.more}</div>
+            </div>
+          ))}
+        </section>
+      ))}
+    </div>
   )
 }
 

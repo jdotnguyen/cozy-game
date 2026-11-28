@@ -5,7 +5,7 @@ import { clockText, phaseOf, timeOfDay } from '../time'
 import { TUNING } from '../tuning'
 import type { GameState, TreeEntity } from '../types'
 import { addEntity, newId } from '../world'
-import { GOALS, visibleGoals } from './notebook'
+import { GOALS, skipStarterGoals, visibleGoals } from './notebook'
 
 describe("Mayor's Notebook", () => {
   it('shows progress toward the current goal', () => {
@@ -46,16 +46,66 @@ describe("Mayor's Notebook", () => {
     expect(s.notebook.completed['buildSawmill']).toBe(true)
   })
 
-  it('claiming adds the reward once', () => {
+  it('Claim reward: the coins are added, its bar gets the boost, once', () => {
     const sim = makeSim()
     const s = sim.getState()
     s.notebook.stats['picked:log'] = 5
     run(sim, 10)
     const before = s.coins
+    const bar = GOALS.find((g) => g.id === 'chopLogs')!.bar
+    expect(bar).toBe('industry')
+    const bonus = s.progress.bonus.industry
     exec(sim, { type: 'claimGoal', playerId: P, goalId: 'chopLogs' })
     expect(s.coins).toBe(before + TUNING.notebookRewardSmall)
+    expect(s.progress.bonus.industry).toBe(bonus + TUNING.notebookBoostSmall)
+    expect(s.notebook.claimed['chopLogs']).toBe(true)
     expect(rejection(exec(sim, { type: 'claimGoal', playerId: P, goalId: 'chopLogs' }))).toBe('Already claimed')
     expect(s.coins).toBe(before + TUNING.notebookRewardSmall)
+    expect(s.progress.bonus.industry).toBe(bonus + TUNING.notebookBoostSmall)
+    // The boost shows in the bar on the next recompute.
+    const best = s.progress.best.industry
+    run(sim, 21)
+    expect(s.progress.best.industry).toBeGreaterThanOrEqual(best + TUNING.notebookBoostSmall)
+  })
+
+  it('Starter town skips built goals: "Build a sawmill" never shows, and the list starts with goals still needed', () => {
+    const sim = makeSim()
+    const s = sim.getState()
+    skipStarterGoals(s)
+    run(sim, 10)
+    const shown = visibleGoals(s).map((g) => g.id)
+    expect(shown).not.toContain('buildSawmill')
+    expect(shown).toEqual(['chopLogs', 'sellPlanks', 'buildCottage', 'paintPath'])
+    // Skipped goals give nothing.
+    expect(s.coins).toBe(0)
+    for (const g of GOALS.filter((x) => x.starterBuilt)) expect(s.notebook.claimed[g.id], g.id).toBe(true)
+  })
+
+  it('a town without the starter town keeps every goal', () => {
+    const s = makeSim().getState()
+    expect(visibleGoals(s).map((g) => g.id)).toEqual(['chopLogs', 'buildSawmill', 'buildStall', 'sellPlanks'])
+  })
+
+  it('every goal belongs to a bar with a boost, and goal ids are unique', () => {
+    expect(new Set(GOALS.map((g) => g.id)).size).toBe(GOALS.length)
+    for (const g of GOALS) expect(g.boost, g.id).toBeGreaterThan(0)
+    expect(GOALS.filter((g) => g.starterBuilt).map((g) => g.id).sort()).toEqual(
+      ['buildCourierPost', 'buildForester', 'buildSawmill', 'buildStall', 'firstWorker'])
+  })
+
+  it('"Place 3 decorations by the Town Square" counts decorations near the square only', () => {
+    const sim = makeSim()
+    const s = sim.getState()
+    const sq = s.entities[s.town.squareId!]!
+    if (sq.kind !== 'building') throw new Error('no square')
+    const g = GOALS.find((x) => x.id === 'decorateSquare')!
+    for (const [x, z] of [[sq.x - 1, sq.z - 1], [sq.x + 3, sq.z], [sq.x + 6, sq.z + 1]] as const) {
+      const at = s.map.occupant[x + z * s.map.w]
+      if (at) delete s.entities[at]
+      makeBuilding(s, 'bench', x, z)
+    }
+    makeBuilding(s, 'bench', sq.x + 10, sq.z) // too far
+    expect(g.progress(s)).toBe(3)
   })
 
   it('cannot claim an unfinished goal', () => {

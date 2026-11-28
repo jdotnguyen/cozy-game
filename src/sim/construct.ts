@@ -2,12 +2,12 @@
 import { BUILDINGS, rotatedSize } from './buildings'
 import { emptySlots } from './inventory'
 import { TUNING } from './tuning'
-import type { BuildingEntity, BuildingType, GameState, Rotation } from './types'
+import type { BuildingEntity, BuildingType, DecorId, GameState, Rotation } from './types'
 import { addEntity, newId } from './world'
 
 /** A building entity object, not yet on the map. */
-export function buildingEntity(id: string, type: BuildingType, x: number, z: number, rot: Rotation = 0, variant = 0): BuildingEntity {
-  const [w, d] = rotatedSize(type, rot)
+export function buildingEntity(id: string, type: BuildingType, x: number, z: number, rot: Rotation = 0, variant = 0, decor?: DecorId): BuildingEntity {
+  const [w, d] = rotatedSize(type, rot, decor)
   const def = BUILDINGS[type]
   return {
     id, kind: 'building', type, x, z, rot, w, d, variant,
@@ -18,9 +18,10 @@ export function buildingEntity(id: string, type: BuildingType, x: number, z: num
     sells: type === 'marketStall' ? ['plank'] : [],
     today: 0, yesterday: 0,
     requests: [], requestRefill: 0,
+    ...(decor ? { decor } : {}),
   }
 }
 
-export function makeBuilding(s: GameState, type: BuildingType, x: number, z: number, rot: Rotation = 0, variant = 0): BuildingEntity {
-  return addEntity(s, buildingEntity(newId(s), type, x, z, rot, variant))
+export function makeBuilding(s: GameState, type: BuildingType, x: number, z: number, rot: Rotation = 0, variant = 0, decor?: DecorId): BuildingEntity {
+  return addEntity(s, buildingEntity(newId(s), type, x, z, rot, variant, decor))
 }

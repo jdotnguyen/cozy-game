@@ -153,6 +153,22 @@ describe('painting floors', () => {
     expect(countItem(p.backpack, 'stone')).toBe(10)
   })
 
+  it('removing painted tiles takes them back off the paint goal, so it cannot be farmed', () => {
+    const sim = makeSim()
+    const s = sim.getState()
+    const p = player(s)
+    p.backpack[0] = { item: 'stone', qty: 10 }
+    const [x, z] = spot(s)
+    const tiles = Array.from({ length: 4 }, (_, i) => tileIndex(s, x + i, z + 3))
+    for (let round = 0; round < 3; round++) {
+      exec(sim, { type: 'paintFloor', playerId: P, floor: 'path', tiles })
+      exec(sim, { type: 'paintFloor', playerId: P, floor: 'none', tiles })
+    }
+    expect(s.notebook.stats['painted:path']).toBe(0)
+    exec(sim, { type: 'paintFloor', playerId: P, floor: 'path', tiles })
+    expect(s.notebook.stats['painted:path']).toBe(4)
+  })
+
   it('is all-or-nothing when materials are short', () => {
     const sim = makeSim()
     const s = sim.getState()
@@ -163,7 +179,7 @@ describe('painting floors', () => {
     expect(tiles.some((i) => s.map.floor[i] === Floor.Path)).toBe(false)
   })
 
-  it('flowerbeds add charm and removing them takes it away', () => {
+  it('removing flowerbeds clears them and gives their materials back', () => {
     const sim = makeSim()
     const s = sim.getState()
     const p = player(s)
@@ -172,9 +188,11 @@ describe('painting floors', () => {
     const [x, z] = spot(s)
     const tiles = [tileIndex(s, x, z + 3), tileIndex(s, x + 1, z + 3)]
     exec(sim, { type: 'paintFloor', playerId: P, floor: 'flowerbed', tiles })
-    expect(s.charm).toBe(6)
+    expect(tiles.every((i) => s.map.floor[i] === Floor.Flowerbed)).toBe(true)
     exec(sim, { type: 'paintFloor', playerId: P, floor: 'none', tiles })
-    expect(s.charm).toBe(0)
+    expect(tiles.every((i) => s.map.floor[i] === Floor.None)).toBe(true)
+    expect(countItem(p.backpack, 'plank')).toBe(5)
+    expect(countItem(p.backpack, 'sapling')).toBe(5)
   })
   it('painting a path over a flowerbed gives the flowerbed back, like removing it', () => {
     const sim = makeSim()
@@ -192,7 +210,6 @@ describe('painting floors', () => {
     expect(s.map.floor[tiles[0]!]).toBe(Floor.Path)
     expect(countItem(p.backpack, 'plank')).toBe(planks + (TUNING.flowerbedCost.plank ?? 0))
     expect(countItem(p.backpack, 'sapling')).toBe(saplings + (TUNING.flowerbedCost.sapling ?? 0))
-    expect(s.charm).toBe(0)
   })
 })
 
@@ -265,7 +282,7 @@ describe('unlocks', () => {
 
   it('"Start with everything unlocked" unlocks every buildable building, not just land', () => {
     const s = makeSim('SANDBOX', { everythingUnlocked: true }).getState()
-    expect([...s.unlockedBuildings].sort()).toEqual(Object.keys(BUILDINGS).filter((b) => b !== 'townSquare').sort())
+    expect([...s.unlockedBuildings].sort()).toEqual((Object.keys(BUILDINGS) as (keyof typeof BUILDINGS)[]).filter((b) => BUILDINGS[b].unlock !== 'never').sort())
     expect(s.land.owned.every(Boolean)).toBe(true)
   })
 

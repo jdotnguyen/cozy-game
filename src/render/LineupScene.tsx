@@ -4,6 +4,10 @@ import { Suspense, useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import type { CompositeId, ModelId, ModelRef, Vec3 } from '../assets/manifest'
 import { IsoCamera } from './IsoCamera'
+import { DECOR, DECOR_SETS, setPieces, type DecorSetId } from '../sim/decor'
+import { rotatedSize } from '../sim/buildings'
+import { STARTER_LAYOUTS } from '../sim/starterTown'
+import { BuildingVisual, rotToYaw } from './Buildings'
 import { Composite, Model, useModelGltf, useModelInstance } from './models'
 
 /** Dev-only scale check: open /?scene=lineup (add &x=, &z=, &vh= to zoom in). */
@@ -21,9 +25,9 @@ function IdleCharacter({ id, position }: { id: ModelId; position: Vec3 }) {
   )
 }
 
-function TileGrid({ w, d }: { w: number; d: number }) {
+function TileGrid({ w, d, offset = [0, 0] }: { w: number; d: number; offset?: [number, number] }) {
   return (
-    <group>
+    <group position={[offset[0], 0, offset[1]]}>
       <mesh rotation-x={-Math.PI / 2} position={[w / 2 - 0.5, -0.001, d / 2 - 0.5]} receiveShadow>
         <planeGeometry args={[w, d]} />
         <meshStandardMaterial color="#7ccf6a" />
@@ -121,6 +125,72 @@ const PACK_ROW_CHARACTERS: Vec3[] = [
   [22.5, 0, 3], [22, 0, 5.5], [22, 0, 10.5], [20, 0, 15], [22, 0, 19], [20, 0, 22], [8, 0, 15], [9.5, 0, 20],
 ]
 
+/**
+ * Decoration sets (task 7.1): six rows of three sets east of the reference grid, each row starting
+ * with a cottage for scale. Open /?scene=lineup&x=40&z=14&vh=30 to see them.
+ */
+const SETS_X = 26
+const SET_ROWS: { set: DecorSetId; x: number; z: number }[] = (Object.keys(DECOR_SETS) as DecorSetId[]).map((set, i) => ({
+  set, x: SETS_X + 5 + (i % 3) * 8, z: 1.5 + Math.floor(i / 3) * 4.5,
+}))
+
+function DecorSets() {
+  return (
+    <>
+      <TileGrid w={30} d={28} offset={[SETS_X, 0]} />
+      {[0, 1, 2, 3, 4, 5].map((r) => (
+        <Model key={r} id="houseH" position={[SETS_X + 1.5, 0, 1.5 + r * 4.5]} />
+      ))}
+      {SET_ROWS.map(({ set, x, z }) => {
+        let cx = x
+        return setPieces(set).map((id) => {
+          const def = DECOR[id]!
+          const [w, d] = rotatedSize('decor', 0, id)
+          const pos: Vec3 = [cx + w / 2, 0, z - 0.5 + d / 2]
+          cx += w + 0.4
+          return (
+            <group key={id} position={pos as unknown as THREE.Vector3Tuple}>
+              <Model id={def.model as ModelRef} />
+            </group>
+          )
+        })
+      })}
+      <IdleCharacter id="characterFemaleA" position={[SETS_X + 3.5, 0, 3]} />
+    </>
+  )
+}
+
+/** The three starter layouts (task 7.1), drawn in their own frame below the reference grid, square to the north. */
+function StarterLayouts() {
+  return (
+    <>
+      {STARTER_LAYOUTS.map((layout, k) => {
+        const ox = k * 16
+        const oz = 30
+        return (
+          <group key={layout.name} position={[ox, 0, oz]}>
+            <TileGrid w={15} d={16} offset={[0, -3]} />
+            <group position={[7.5, 0, -1.5]}>
+              <BuildingVisual type="townSquare" variant={0} />
+            </group>
+            {layout.paths.map(([x, z]) => (
+              <Model key={`p${x},${z}`} id="pathTile" position={[x + 0.5, 0, z + 0.5]} />
+            ))}
+            {layout.pieces.map((piece, i) => {
+              const [w, d] = rotatedSize(piece.type, piece.rot)
+              return (
+                <group key={i} position={[piece.x + w / 2, 0, piece.z + d / 2]} rotation-y={rotToYaw(piece.rot)}>
+                  <BuildingVisual type={piece.type} variant={i % 5} />
+                </group>
+              )
+            })}
+          </group>
+        )
+      })}
+    </>
+  )
+}
+
 export function LineupScene() {
   const params = new URLSearchParams(window.location.search)
   const target = useRef(new THREE.Vector3(Number(params.get('x') ?? 11.5), 0, Number(params.get('z') ?? 11.5)))
@@ -157,6 +227,8 @@ export function LineupScene() {
         {COMPOSITE_ROW.map(([id, p]) => (
           <Composite key={id} id={id} position={p} />
         ))}
+        <DecorSets />
+        <StarterLayouts />
       </Suspense>
     </Canvas>
   )

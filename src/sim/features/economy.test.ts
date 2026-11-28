@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { BUILDINGS } from '../buildings'
 import { makeBuilding } from '../construct'
 import { countItem } from '../inventory'
 import { exec, makeSim, P, player, rejection, run } from '../testing'
@@ -120,8 +119,8 @@ describe('request board', () => {
   }, 60_000)
 })
 
-describe('town charm', () => {
-  it('placing a bench adds its charm value; picking it up removes it', () => {
+describe('crafted decorations', () => {
+  it('placing a bench takes it from the backpack; picking it up puts it back', () => {
     const sim = makeSim()
     const s = sim.getState()
     const p = player(s)
@@ -130,10 +129,11 @@ describe('town charm', () => {
     const x = Math.floor(p.x) + 2
     const z = Math.floor(p.z)
     exec(sim, { type: 'placeBlueprint', playerId: P, building: 'bench', x, z, rot: 0 })
-    expect(s.charm).toBe(BUILDINGS.bench.charm)
+    expect(countItem(p.backpack, 'bench')).toBe(0)
     const id = s.map.occupant[tileIndex(s, x, z)] as string
+    expect(s.entities[id]?.kind).toBe('building')
     exec(sim, { type: 'pickUpBuilding', playerId: P, id })
-    expect(s.charm).toBe(0)
+    expect(s.entities[id]).toBeUndefined()
     expect(countItem(p.backpack, 'bench')).toBe(1)
   })
 })

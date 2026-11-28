@@ -48,7 +48,8 @@ on('dropStack', (s, cmd, ctx, p) => {
   if (!slot) return 'That slot is empty'
   const x = p.x + Math.sin(p.facing) * 0.6
   const z = p.z + Math.cos(p.facing) * 0.6
-  dropPile(s, x, z, slot.item, slot.qty)
+  const pile = dropPile(s, x, z, slot.item, slot.qty)
+  if (pile) pile.droppedBy = p.id // walking on must not pick it straight back up (auto pick-up)
   p.backpack[cmd.slot] = null
   if (p.carried === slot.item && !p.backpack.some((b) => b?.item === slot.item)) p.carried = p.backpack.find(Boolean)?.item ?? null
   ctx.emit({ type: 'drop', x, z })

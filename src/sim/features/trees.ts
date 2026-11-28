@@ -1,13 +1,15 @@
 // Forestry: chopping, stumps regrowing through a sapling stage, planting saplings; and mining
 // rock outcrops for stone (wood-production spec).
 import { stat } from '../hooks'
-import { removeItem } from '../inventory'
+import { countItem, removeItem } from '../inventory'
+import { on } from '../commands'
+import { abilityLabel, hasAbility } from '../tiers'
 import { chance } from '../rng'
 import type { SimContext } from '../sim'
 import { system } from '../systems'
 import { TUNING } from '../tuning'
 import { Floor, Terrain, type GameState, type Player, type TreeEntity } from '../types'
-import { addEntity, inBounds, newId, tileIndex } from '../world'
+import { addEntity, inBounds, isOwned, newId, tileIndex, tileXZ } from '../world'
 import { onInteract, onInteractNothing, startActing } from './interact'
 import { dropPile } from './items'
 
@@ -64,7 +66,9 @@ export function canPlantAt(s: GameState, x: number, z: number): boolean {
   return (t === Terrain.Grass || t === Terrain.Meadow) && !s.map.occupant[i] && s.map.floor[i] === Floor.None
 }
 
+/** Plant a young tree. Every planting counts toward Nature, whoever plants it (design.md, Decision 1). */
 export function plantSapling(s: GameState, x: number, z: number): TreeEntity {
+  stat(s, 'planted:tree')
   return addEntity<TreeEntity>(s, {
     id: newId(s), kind: 'tree', x, z, stage: 'sapling', hp: TUNING.chopsPerTree,
     grow: TUNING.plantedSaplingGrowTicks, growTotal: TUNING.plantedSaplingGrowTicks, planted: true, variant: 0,
@@ -112,4 +116,33 @@ system(30, (s) => {
       s.navVersion++
     }
   }
+})
+
+// ---------------------------------------------------------------------------------------------
+// The planting brush (Nature tier 2; town-progression spec, design.md Decision 9): one sapling from
+// the backpack on each painted tile that is free, owned grass or meadow. Other tiles are skipped and
+// their saplings kept.
+
+export const PLANTING_BRUSH_LOCKED = `The planting brush unlocks at ${abilityLabel('plantingBrush')}`
+
+on('plantSaplings', (s, cmd, ctx, p) => {
+  if (!hasAbility(s, 'plantingBrush')) return PLANTING_BRUSH_LOCKED
+  const have = countItem(p.backpack, 'sapling')
+  if (have === 0) return 'You have no saplings'
+  const tiles = [...new Set(cmd.tiles)].filter((i) => Number.isInteger(i) && i >= 0 && i < s.map.terrain.length)
+  let planted = 0
+  let first: [number, number] | null = null
+  for (const i of tiles) {
+    if (planted >= have) break
+    const [x, z] = tileXZ(s, i)
+    if (!isOwned(s, x, z) || !canPlantAt(s, x, z)) continue
+    plantSapling(s, x, z)
+    first ??= [x, z]
+    planted++
+  }
+  if (!first) return 'Saplings need a free patch of grass'
+  removeItem(p.backpack, 'sapling', planted)
+  if (p.carried === 'sapling' && countItem(p.backpack, 'sapling') === 0) p.carried = p.backpack.find(Boolean)?.item ?? null
+  stat(s, 'saplingsPlanted', planted)
+  ctx.emit({ type: 'place', x: first[0] + 0.5, z: first[1] + 0.5 })
 })

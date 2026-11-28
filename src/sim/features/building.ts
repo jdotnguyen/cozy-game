@@ -4,6 +4,7 @@
 import { BUILDINGS, rotatedSize } from '../buildings'
 import { on } from '../commands'
 import { buildingEntity, makeBuilding } from '../construct'
+import { decorDef } from '../decor'
 import { stat } from '../hooks'
 import { addItem, countItem, removeItem, spaceFor } from '../inventory'
 import { nextInt } from '../rng'
@@ -12,7 +13,7 @@ import { system } from '../systems'
 import { TUNING } from '../tuning'
 import {
   Floor, Terrain,
-  type BlueprintEntity, type BuildingEntity, type BuildingType, type Entity, type GameState, type ItemKind, type Player, type Rotation,
+  type BlueprintEntity, type BuildingEntity, type BuildingType, type DecorId, type Entity, type GameState, type ItemKind, type Player, type Rotation,
 } from '../types'
 import { addEntity, inBounds, isOwned, newId, tileIndex, tileXZ } from '../world'
 import { onInteract, startActing } from './interact'
@@ -22,12 +23,14 @@ const isRot = (r: number): r is Rotation => r === 0 || r === 1 || r === 2 || r =
 
 /**
  * Whether a building of `type` fits at (x, z) with rotation `rot`. Returns a reason, or null if
- * valid. `ignoreId` lets the move tool ignore the building being moved. Shared by the build preview.
+ * valid. `ignoreId` lets the move tool ignore the building being moved; `decor` names the piece
+ * for decorations. Shared by the build preview.
  */
-export function placementProblem(s: GameState, type: BuildingType, x: number, z: number, rot: number, ignoreId?: string): string | null {
+export function placementProblem(s: GameState, type: BuildingType, x: number, z: number, rot: number, ignoreId?: string, decor?: DecorId): string | null {
   if (!BUILDINGS[type]) return 'Unknown building'
+  if (type === 'decor' && !(decor && decorDef(decor))) return 'Unknown decoration'
   if (!isRot(rot)) return 'Invalid rotation'
-  const [w, d] = rotatedSize(type, rot)
+  const [w, d] = rotatedSize(type, rot, decor)
   for (let dz = 0; dz < d; dz++) {
     for (let dx = 0; dx < w; dx++) {
       const tx = x + dx
@@ -40,7 +43,8 @@ export function placementProblem(s: GameState, type: BuildingType, x: number, z:
       if (occ && occ !== ignoreId) return 'Something is in the way'
     }
   }
-  // Don't trap characters inside the footprint.
+  // Don't trap characters inside the footprint (flat pieces are walked over, so they can't trap anyone).
+  if (decor && decorDef(decor)?.walkable) return null
   const inside = (px: number, pz: number) => px > x - 0.2 && px < x + w + 0.2 && pz > z - 0.2 && pz < z + d + 0.2
   for (const p of Object.values(s.players)) if (inside(p.x, p.z)) return 'Someone is standing there'
   for (const e of Object.values(s.entities)) if (e.kind === 'resident' && !e.atHome && inside(e.x, e.z)) return 'Someone is standing there'
@@ -48,7 +52,7 @@ export function placementProblem(s: GameState, type: BuildingType, x: number, z:
 }
 
 /** Move item piles out from under a new footprint so nothing is lost. */
-function shovePiles(s: GameState, x: number, z: number, w: number, d: number): void {
+export function shovePiles(s: GameState, x: number, z: number, w: number, d: number): void {
   for (const e of Object.values(s.entities)) {
     if (e.kind !== 'pile') continue
     if (e.x >= x && e.x < x + w && e.z >= z && e.z < z + d) {
@@ -75,7 +79,6 @@ on('placeBlueprint', (s, cmd, ctx, p) => {
     // Crafted decorations are placed straight from the backpack.
     removeItem(p.backpack, def.decoration, 1)
     makeBuilding(s, cmd.building, cmd.x, cmd.z, cmd.rot)
-    s.charm += def.charm ?? 0
     stat(s, `placed:${cmd.building}`)
     ctx.emit({ type: 'place', x: cmd.x + w / 2, z: cmd.z + d / 2 })
     return
@@ -166,7 +169,6 @@ export function completeBlueprint(s: GameState, b: BlueprintEntity, ctx: SimCont
   const building = buildingEntity(b.id, b.type, b.x, b.z, b.rot, b.variant)
   s.entities[b.id] = building
   s.navVersion++
-  s.charm += BUILDINGS[b.type].charm ?? 0
   stat(s, `built:${b.type}`)
   ctx.emit({ type: 'buildComplete', id: b.id, x: b.x + b.w / 2, z: b.z + b.d / 2 })
   return building
@@ -175,10 +177,10 @@ export function completeBlueprint(s: GameState, b: BlueprintEntity, ctx: SimCont
 on('moveBuilding', (s, cmd, ctx) => {
   const b = s.entities[cmd.id]
   if (!b || b.kind !== 'building') return 'Only finished buildings can be moved'
-  const problem = placementProblem(s, b.type, cmd.x, cmd.z, cmd.rot, b.id)
+  const problem = placementProblem(s, b.type, cmd.x, cmd.z, cmd.rot, b.id, b.decor)
   if (problem) return problem
   for (let dz = 0; dz < b.d; dz++) for (let dx = 0; dx < b.w; dx++) s.map.occupant[tileIndex(s, b.x + dx, b.z + dz)] = ''
-  const [w, d] = rotatedSize(b.type, cmd.rot)
+  const [w, d] = rotatedSize(b.type, cmd.rot, b.decor)
   shovePiles(s, cmd.x, cmd.z, w, d)
   b.x = cmd.x
   b.z = cmd.z
@@ -193,12 +195,19 @@ on('moveBuilding', (s, cmd, ctx) => {
 on('pickUpBuilding', (s, cmd, ctx, p) => {
   const b = s.entities[cmd.id]
   if (!b || b.kind !== 'building') return 'Nothing to pick up'
+  if (b.type === 'decor') {
+    // Decoration pieces were bought with coins: removing one refunds its full price (decorations spec).
+    const price = (b.decor ? decorDef(b.decor)?.price : 0) ?? 0
+    removeBuildingEntity(s, b)
+    s.coins += price
+    ctx.emit({ type: 'coins', amount: price, x: b.x + b.w / 2, z: b.z + b.d / 2 })
+    return
+  }
   const deco = BUILDINGS[b.type].decoration
   if (!deco) return 'Use the move tool for buildings'
   if (spaceFor(p.backpack, deco) === 0) return 'Backpack full'
   addItem(p.backpack, deco, 1)
   removeBuildingEntity(s, b)
-  s.charm -= BUILDINGS[b.type].charm ?? 0
   ctx.emit({ type: 'pickup', playerId: p.id, item: deco, qty: 1 })
 })
 
@@ -248,13 +257,17 @@ function refundFloor(s: GameState, p: Player, kind: FloorKind): void {
   }
 }
 
-/** Take a floor off a tile, refunding it and its charm. */
+/** Take a floor off a tile, refunding its materials. */
 function clearFloor(s: GameState, p: Player, i: number): void {
   const kind = kindOfFloor(s.map.floor[i] as number)
   if (!kind) return
   refundFloor(s, p, kind)
-  if (kind === 'flowerbed') s.charm -= TUNING.flowerbedCharm
   s.map.floor[i] = Floor.None
+  // The painted counts are net: a refunded tile no longer counts toward the paint goals.
+  if (kind !== 'road') {
+    const key = `painted:${kind}`
+    s.notebook.stats[key] = Math.max(0, (s.notebook.stats[key] ?? 0) - 1)
+  }
 }
 
 export const ROAD_ENTRY_NOTICE = 'The road always starts here'
@@ -290,9 +303,9 @@ on('paintFloor', (s, cmd, ctx, p) => {
     // Painting over another floor gives its materials back, like the Remove brush.
     clearFloor(s, p, i)
     s.map.floor[i] = target
-    if (target === Floor.Flowerbed) s.charm += TUNING.flowerbedCharm
   }
   stat(s, cmd.floor === 'path' ? 'pathTiles' : cmd.floor === 'road' ? 'roadTiles' : 'flowerbeds', todo.length)
+  if (cmd.floor !== 'road') stat(s, `painted:${cmd.floor}`, todo.length)
   s.navVersion++
   const [x, z] = tileXZ(s, todo[0] as number)
   ctx.emit({ type: 'place', x: x + 0.5, z: z + 0.5 })

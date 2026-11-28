@@ -31,13 +31,19 @@ npm run dev             # http://localhost:5173
 | WASD / arrows | Walk (pan the camera in build mode) |
 | E | Use what is in front of you: chop, pick up, deliver, sell, store |
 | F | Manage the workplace next to you (staff, limits, what the stall sells) |
-| B | Build mode: buildings, paths, road, flowerbeds, moving buildings, buying land |
+| B | Build mode: buildings, decorations, paths, road, flowerbeds, moving buildings, buying land |
+| R | Rotate what you are placing |
 | J | Town jobs board: who works where, open vacancies and the delivery queue |
-| N | Mayor's Notebook |
+| N | Mayor's Notebook: goals, and the Guide of tips you have seen |
+| T | Town panel: the six town bars, their tiers and next rewards, the town level |
+| H | Go to the Town Square (from Tourism tier 2) |
+| C | Copy the building in front of you or under the pointer (from Culture tier 2) |
 | 1–8, X | Pick a backpack slot, drop it |
 | Esc | Pause menu, with Settings (this device, and this town) |
 
-Residents move into cottages and townhouses, arrive along the road and take the oldest open vacancy. Workplaces (forester's hut, sawmill, market stall, courier post) hire when their work piles up, and couriers carry whatever the town needs. A workplace only works while someone works it: the sawmill saws while you or a sawyer stand at it.
+New towns start with a small working town beside the Town Square (two cottages with their residents, a forester's hut, sawmill, market stall, courier post, request board and crate), unless "Start with a small town" is turned off. Residents move into cottages and townhouses, arrive along the road and take the oldest open vacancy. Workplaces (forester's hut, sawmill, market stall, courier post) hire when their work piles up, and couriers carry whatever the town needs. A workplace only works while someone works it: the sawmill saws while you or a sawyer stand at it.
+
+The town grows in six bars: Comfort, Commerce, Nature, Industry, Culture and Tourism. Each rises with what the town has (homes, workplaces, decorations, paths and flowerbeds) and what it has done (sales, planks sawn, trees planted, crafts, requests, Notebook goals), and never drops. Each bar has ten tiers: odd tiers unlock a set of decorations, bought with coins from the build menu's Decorations section, and even tiers unlock an ability, such as faster paths, managing workplaces from the jobs board, a sapling brush, picking up piles by walking over them, copying buildings and quick travel. Tiers across all bars add up to the town level, from Hamlet to Cozy Capital, and then to endless stars. Click a Notebook goal to track it in the world.
 
 ## Project layout
 

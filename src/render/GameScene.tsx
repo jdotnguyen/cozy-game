@@ -2,6 +2,8 @@ import { useFrame, useThree } from '@react-three/fiber'
 import { Suspense, useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { useSession } from '../game/hooks'
+import { TrackedArrow } from './ArrowProjector'
+import { TrackTint } from './TrackTint'
 import { Blueprints } from './Blueprints'
 import { BuildTools } from './BuildTools'
 import { Buildings, fadeStats } from './Buildings'
@@ -101,11 +103,13 @@ export function GameScene() {
         <BuildTools />
         <Players />
         <Residents />
+        <TrackTint />
         <InteractHighlight />
         <InteractHint />
         <ItemPopups />
         <InWorldPanel />
       </Suspense>
+      <TrackedArrow />
       <Effects />
     </>
   )

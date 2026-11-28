@@ -4,13 +4,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { get, set } from 'idb-keyval'
 import { describe, expect, it } from 'vitest'
-import { loadTown, parseSaveText, safetyCopyKey, saveTown, SAVE_FORMAT_VERSION, validateSave } from '../game/saves'
+import { loadTown, parseSaveText, safetyCopyKey, saveTown, SAVE_FORMAT_VERSION, validateSave, wrap } from '../game/saves'
+import { currentBars, levelFor, tierOf, totalTiers } from './features/progression'
 import { makeBuilding } from './construct'
 import { spawnResident } from './features/workers'
 import { createSim } from './sim'
 import { townSquare } from './square'
 import { TUNING } from './tuning'
-import { Floor, Terrain, type GameState } from './types'
+import { BARS, Floor, Terrain, type GameState } from './types'
 import { isOwned, tileIndex } from './world'
 
 const fixture = (name: string) => fs.readFileSync(path.join(__dirname, 'fixtures', `${name}.v1.json`), 'utf8')
@@ -42,7 +43,7 @@ describe('upgrading version 1 towns', () => {
       const file = parseSaveText(fixture(name))
       const s = file.state
       expect(file.formatVersion).toBe(SAVE_FORMAT_VERSION)
-      expect(s.formatVersion).toBe(2)
+      expect(s.formatVersion).toBe(3)
       // Residents are jobless; taught jobs, offers, areas, routes and learned jobs are gone.
       for (const e of Object.values(s.entities)) {
         if (e.kind !== 'resident') continue
@@ -111,7 +112,7 @@ describe('upgrading version 1 towns', () => {
     expect(r.x >= sq.x && r.x <= sq.x + 3 && r.z >= sq.z && r.z <= sq.z + 3).toBe(true)
   })
 
-  it('keeps one safety copy of the version 1 text, and saves back as version 2', async () => {
+  it('keeps one safety copy of the version 1 text, and saves back as the current version', async () => {
     const text = fixture('slice')
     await set('cozy-town:town:old', text)
     const s = await loadTown('old')
@@ -119,7 +120,7 @@ describe('upgrading version 1 towns', () => {
     await saveTown('old', s)
     await loadTown('old')
     expect(await get(safetyCopyKey('old', 1))).toBe(text)
-    expect(JSON.parse((await get('cozy-town:town:old')) as string).formatVersion).toBe(2)
+    expect(JSON.parse((await get('cozy-town:town:old')) as string).formatVersion).toBe(SAVE_FORMAT_VERSION)
   })
 })
 
@@ -139,5 +140,110 @@ describe('upgrading version 1 towns: review fixes', () => {
     const s = parseSaveText(JSON.stringify({ formatVersion: 1, savedAt: 'x', townName: 'Stall', state: raw })).state as GameState
     const after = s.entities[stall.id]
     expect(after?.kind === 'building' && [...after.sells].sort()).toEqual(['log', 'plank'])
+  })
+})
+
+// ---------------------------------------------------------------------------------------------
+// Version 2 towns (task 4.1; fixtures captured from the version 2 game in task 1.1).
+
+const fixtureV2 = (name: string) => fs.readFileSync(path.join(__dirname, 'fixtures', `${name}.v2.json`), 'utf8')
+
+describe('upgrading version 2 towns', () => {
+  for (const name of ['fresh', 'decorated']) {
+    it(`${name}: upgrades with items and coins kept, bars from what exists, reached tiers rewarded with no gifts`, () => {
+      const before = JSON.parse(fixtureV2(name)).state
+      const file = parseSaveText(fixtureV2(name))
+      const s = file.state
+      expect(file.formatVersion).toBe(SAVE_FORMAT_VERSION)
+      expect(s.formatVersion).toBe(3)
+      expect('charm' in s).toBe(false)
+      expect(s.settings.starterTown).toBe(false)
+      expect(holdings(s)).toEqual(holdings(before))
+      expect(s.coins).toBe(before.coins)
+      // Nothing new was built: same entities, same floors.
+      expect(Object.keys(s.entities).sort()).toEqual(Object.keys(before.entities).sort())
+      expect(s.map.floor).toEqual(before.map.floor)
+      // Bars start at what the town has; reached tiers are rewarded; the level matches.
+      expect(s.progress.best).toEqual(currentBars(s))
+      for (const bar of BARS) {
+        expect(s.progress.best[bar], bar).toBeGreaterThanOrEqual(0)
+        expect(s.progress.rewarded[bar], bar).toBe(tierOf(s.progress.best[bar]))
+        expect(s.progress.bonus[bar], bar).toBe(0)
+      }
+      expect(s.progress.level).toBe(levelFor(totalTiers(s)))
+      // Claimed goals stay claimed; nothing else is claimed for them.
+      expect(s.notebook.claimed).toEqual(before.notebook.claimed)
+      expect(s.notebook.completed).toEqual(before.notebook.completed)
+      // The first ticks bring no gifts or celebrations, and the town plays on for a day.
+      const sim = createSim(s)
+      const coins = s.coins
+      sim.tick()
+      const ev = sim.drainEvents()
+      expect(ev.filter((e) => e.type === 'tierReached' || e.type === 'levelUp' || e.type === 'star')).toEqual([])
+      expect(s.coins).toBeGreaterThanOrEqual(coins)
+      for (let t = 0; t < TUNING.dayTicks; t++) sim.tick()
+      expect(() => validateSave(JSON.parse(JSON.stringify({ ...file, state: s })))).not.toThrow()
+    }, 120_000)
+  }
+
+  it('Upgrade a decorated town: 4 benches and 10 flowerbeds give Comfort and Nature, unchanged, with no celebration', () => {
+    const s = parseSaveText(fixtureV2('decorated')).state
+    const benches = Object.values(s.entities).filter((e) => e.kind === 'building' && e.type === 'bench')
+    expect(benches).toHaveLength(4)
+    expect(s.map.floor.filter((f) => f === Floor.Flowerbed)).toHaveLength(10)
+    expect(s.progress.best.comfort).toBeGreaterThan(0)
+    expect(s.progress.best.nature).toBeGreaterThan(0)
+    const sim = createSim(s)
+    for (let t = 0; t < 40; t++) sim.tick()
+    expect(sim.drainEvents().filter((e) => e.type === 'levelUp' || e.type === 'tierReached')).toEqual([])
+  })
+
+  it('keeps credit for past activity: sales, sawing and painting count toward bars and goals', () => {
+    const raw = JSON.parse(fixtureV2('decorated'))
+    const old = raw.state.notebook.stats
+    old.planksMade = 600
+    old.saplingsPlanted = 3
+    old.workerSaplingsPlanted = 5
+    const s = parseSaveText(JSON.stringify(raw)).state
+    const st = s.notebook.stats
+    expect(st['sawn:plank']).toBe(600)
+    expect(st['planted:tree']).toBe(8)
+    expect(st['earned:sales']).toBeGreaterThan(0) // the fixture sold 20 planks
+    expect(st['painted:path']).toBe(s.map.floor.filter((f) => f === Floor.Path).length)
+    expect(st['painted:flowerbed']).toBe(10)
+    expect(currentBars(s).industry).toBeGreaterThanOrEqual(60) // 600 planks at 1 per 10
+  })
+
+  it('Version 1 towns are upgraded to version 2 and then to version 3 in one load', () => {
+    for (const name of ['fresh', 'slice']) {
+      const s = parseSaveText(fixture(name)).state
+      expect(s.formatVersion).toBe(3)
+      expect('charm' in s).toBe(false)
+      expect(s.progress.best).toEqual(currentBars(s))
+      expect(s.settings.starterTown).toBe(false)
+    }
+  })
+
+  it('a version 3 town round-trips unchanged', () => {
+    const s = parseSaveText(fixtureV2('decorated')).state
+    const text = JSON.stringify(wrap(s))
+    expect(parseSaveText(text).state).toEqual(s)
+  })
+
+  it('a version 3 save missing its progress is rejected as damaged, not loaded', () => {
+    const file = wrap(parseSaveText(fixtureV2('decorated')).state) as unknown as { state: Record<string, unknown> }
+    delete file.state.progress
+    expect(() => parseSaveText(JSON.stringify(file))).toThrow(/damaged or incomplete/)
+  })
+
+  it('keeps one safety copy of the version 2 text', async () => {
+    const text = fixtureV2('decorated')
+    await set('cozy-town:town:v2town', text)
+    const s = await loadTown('v2town')
+    expect(await get(safetyCopyKey('v2town', 2))).toBe(text)
+    await saveTown('v2town', s)
+    await loadTown('v2town')
+    expect(await get(safetyCopyKey('v2town', 2))).toBe(text)
+    expect(JSON.parse((await get('cozy-town:town:v2town')) as string).formatVersion).toBe(3)
   })
 })

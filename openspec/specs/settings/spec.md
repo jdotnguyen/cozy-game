@@ -7,7 +7,7 @@ One place for the player's options: settings that belong to this browser, and se
 
 ### Requirement: Settings page with two tabs
 The pause menu SHALL open a Settings page with two tabs:
-- **This device:** music volume, sound-effects volume and ambient occlusion
+- **This device:** music volume, sound-effects volume, ambient occlusion, Show tips, and a Reset tips button
 - **This town:** courier fallback delay, morning rebalancing and Notebook visibility
 
 #### Scenario: Open settings
@@ -45,3 +45,10 @@ The new-town screen SHALL have a collapsed "Advanced" section with the same This
 #### Scenario: Set before starting
 - **WHEN** the player opens Advanced, turns morning rebalancing off and starts the town
 - **THEN** the new town starts with morning rebalancing off
+
+### Requirement: Show tips and Reset tips
+Show tips SHALL default to on. Reset tips SHALL forget every seen tip and the welcome cards on this device, so they show again and the Guide starts empty. It SHALL say how many tips were reset.
+
+#### Scenario: Reset
+- **WHEN** the player has seen 6 tips and presses Reset tips
+- **THEN** it reports 6 tips reset, the Guide is empty, and the build-mode tip shows again next time build mode opens

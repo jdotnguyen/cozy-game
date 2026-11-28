@@ -8,91 +8,12 @@ import { BUILDINGS } from './buildings'
 import { GOALS } from './features/notebook'
 import { buyableAreas, landPrice } from './features/land'
 import { countItem } from './inventory'
-import { exec, makeSim, P, player, rejection, run } from './testing'
+import { build, chopLogs, exec, makeSim, P, pickAllPiles, player, rejection, run, standNear, use } from './testing'
 import { TUNING } from './tuning'
-import type { BlueprintEntity, BuildingEntity, BuildingType, Entity, GameState, ResidentEntity, TreeEntity } from './types'
+import type { BuildingEntity, ResidentEntity } from './types'
 import { crossedTime } from './time'
-import { distanceToEntity, isWalkable, tileIndex } from './world'
-
-type Sim = ReturnType<typeof makeSim>
-
-function standNear(s: GameState, e: Entity) {
-  const p = player(s)
-  const cx = e.kind === 'building' || e.kind === 'blueprint' ? e.x : (e as TreeEntity).x
-  const cz = e.kind === 'building' || e.kind === 'blueprint' ? e.z : (e as TreeEntity).z
-  for (let r = 1; r < 6; r++) {
-    for (let dz = -r; dz <= r + 3; dz++) {
-      for (let dx = -r; dx <= r + 3; dx++) {
-        const x = cx + dx
-        const z = cz + dz
-        if (!isWalkable(s, x, z)) continue
-        p.x = x + 0.5
-        p.z = z + 0.5
-        if (distanceToEntity(e, p.x, p.z) <= TUNING.interactReach - 0.2) return
-      }
-    }
-  }
-  throw new Error('nowhere to stand')
-}
-
-function use(sim: Sim, e: Entity): string | undefined {
-  const s = sim.getState()
-  standNear(s, e)
-  player(s).cooldown = 0
-  return rejection(exec(sim, { type: 'interact', playerId: P, targetId: e.id }))
-}
-
-function pickAllPiles(sim: Sim) {
-  const s = sim.getState()
-  for (const e of Object.values(s.entities)) if (e.kind === 'pile') use(sim, e)
-}
-
-function chopLogs(sim: Sim, want: number) {
-  const s = sim.getState()
-  let guard = 0
-  while (countItem(player(s).backpack, 'log') < want && guard++ < 200) {
-    const p = player(s)
-    const tree = Object.values(s.entities)
-      .filter((e): e is TreeEntity => e.kind === 'tree' && e.stage === 'tree')
-      .sort((a, b) => Math.hypot(a.x - p.x, a.z - p.z) - Math.hypot(b.x - p.x, b.z - p.z))[0]!
-    for (let i = 0; i < TUNING.chopsPerTree; i++) use(sim, tree)
-    pickAllPiles(sim)
-  }
-}
-
-function freeSpot(s: GameState, type: BuildingType): [number, number] {
-  const [w, d] = BUILDINGS[type].size
-  const { spawnX, spawnZ } = s.map
-  for (let r = 2; r < 14; r++) {
-    for (let dz = -r; dz <= r; dz++) {
-      for (let dx = -r; dx <= r; dx++) {
-        const x = spawnX + dx
-        const z = spawnZ + dz
-        let ok = true
-        for (let j = -1; j <= d && ok; j++) for (let i = -1; i <= w && ok; i++) {
-          const ti = tileIndex(s, x + i, z + j)
-          if (s.map.occupant[ti] || !isWalkable(s, x + i, z + j)) ok = false
-        }
-        const p = player(s)
-        if (ok && !(p.x > x - 1 && p.x < x + w + 1 && p.z > z - 1 && p.z < z + d + 1)) return [x, z]
-      }
-    }
-  }
-  throw new Error('no space')
-}
-
-function build(sim: Sim, type: BuildingType): BuildingEntity {
-  const s = sim.getState()
-  const [x, z] = freeSpot(s, type)
-  const r = rejection(exec(sim, { type: 'placeBlueprint', playerId: P, building: type, x, z, rot: 0 }))
-  expect(r, `place ${type}`).toBeUndefined()
-  const bp = Object.values(s.entities).find((e): e is BlueprintEntity => e.kind === 'blueprint' && e.type === type)!
-  use(sim, bp)
-  run(sim, BUILDINGS[type].buildTicks + 5)
-  const b = s.entities[bp.id]
-  expect(b?.kind, `${type} finished`).toBe('building')
-  return b as BuildingEntity
-}
+import { isOwned, isWalkable, tileIndex } from './world'
+import { placementProblem } from './features/building'
 
 describe('the town loop', () => {
   it('can be completed from a fresh town with no coins', () => {
@@ -216,6 +137,41 @@ describe('the town loop', () => {
       use(sim, stall)
     }
     expect(rejection(exec(sim, { type: 'buyArea', playerId: P, area: buyableAreas(s)[0]! }))).toBeUndefined()
+
+    // 10. Paths and flowerbeds, three decorations by the Town Square, and a fourth worker.
+    saw(mill, 16)
+    for (let k = 0; k < 3; k++) mine(5)
+    for (let k = 0; k < 40 && countItem(p.backpack, 'sapling') < 5; k++) chopLogs(sim, countItem(p.backpack, 'log') + 3)
+    const free: number[] = []
+    for (let r = 3; r < 20 && free.length < 15; r++) {
+      for (let dz = -r; dz <= r && free.length < 15; dz++) for (let dx = -r; dx <= r && free.length < 15; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue
+        const x = s.map.spawnX + dx
+        const z = s.map.spawnZ + dz
+        const i = tileIndex(s, x, z)
+        if (!s.map.occupant[i] && s.map.floor[i] === 0 && isWalkable(s, x, z) && isOwned(s, x, z)) free.push(i)
+      }
+    }
+    expect(rejection(exec(sim, { type: 'paintFloor', playerId: P, floor: 'path', tiles: free.slice(0, 10) }))).toBeUndefined()
+    expect(rejection(exec(sim, { type: 'paintFloor', playerId: P, floor: 'flowerbed', tiles: free.slice(10, 15) }))).toBeUndefined()
+    for (let k = 0; k < 3; k++) {
+      standNear(s, bench)
+      exec(sim, { type: 'craft', playerId: P, benchId: bench.id, item: 'fence' })
+      run(sim, TUNING.recipes.fence.ticks + 2)
+    }
+    const sq = s.entities[s.town.squareId!] as BuildingEntity
+    let placed = 0
+    for (let dz = -2; dz <= 4 && placed < 3; dz++) for (let dx = -2; dx <= 4 && placed < 3; dx++) {
+      if (dx >= 0 && dx < 3 && dz >= 0 && dz < 3) continue
+      if (placementProblem(s, 'fence', sq.x + dx, sq.z + dz, 0)) continue
+      if (!rejection(exec(sim, { type: 'placeBlueprint', playerId: P, building: 'fence', x: sq.x + dx, z: sq.z + dz, rot: 0 }))) placed++
+    }
+    expect(placed).toBe(3)
+    expect(rejection(exec(sim, { type: 'setStaffLimit', playerId: P, workplaceId: hut.id, limit: 2 }))).toBeUndefined()
+    build(sim, 'cottage')
+    const working = () => Object.values(s.entities).filter((e) => e.kind === 'resident' && e.workplaceId).length
+    for (let i = 0; i < TUNING.dayTicks && working() < 4; i++) sim.tick()
+    expect(working()).toBe(4)
 
     // Every Notebook goal is achievable in this run.
     run(sim, 10)

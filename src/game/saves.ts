@@ -2,10 +2,10 @@
 // save files (save-game spec; design.md, Decision 11).
 import { del, get, set } from 'idb-keyval'
 import type { GameState } from '../sim'
-import { migrateV1 } from '../sim/migrate'
+import { migrateV1, migrateV2 } from '../sim/migrate'
 import { dayNumber } from '../sim/time'
 
-export const SAVE_FORMAT_VERSION = 2
+export const SAVE_FORMAT_VERSION = 3
 
 export interface SaveFile {
   formatVersion: number
@@ -31,6 +31,8 @@ const townKey = (id: string) => `cozy-town:town:${id}`
 export const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string, unknown>> = {
   // Version 2: the town economy (workplaces, deliveries, the Town Square and the road).
   1: (file) => ({ ...file, formatVersion: 2, state: migrateV1(file.state) }),
+  // Version 3: the town bars, tiers and level replace charm (new-game-progression).
+  2: (file) => ({ ...file, formatVersion: 3, state: migrateV2(file.state) }),
 }
 
 export function wrap(state: GameState): SaveFile {
@@ -68,7 +70,8 @@ export function validateSave(raw: unknown): SaveFile {
     !!st.land && Array.isArray(st.land.owned) &&
     !!st.entities && typeof st.entities === 'object' &&
     !!st.players && typeof st.players === 'object' && Object.keys(st.players).length > 0 &&
-    !!st.rng && typeof st.rng.a === 'number'
+    !!st.rng && typeof st.rng.a === 'number' &&
+    !!st.progress && [st.progress.best, st.progress.bonus, st.progress.rewarded].every((o) => !!o && typeof o === 'object')
   if (!ok) throw new SaveError('That save file is damaged or incomplete.')
   return { formatVersion: SAVE_FORMAT_VERSION, savedAt: String(file.savedAt ?? new Date().toISOString()), townName: String(file.townName ?? st.settings?.townName ?? 'Cozy Town'), state: st as GameState }
 }
