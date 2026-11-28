@@ -6,7 +6,7 @@ import { isRecipeWorkplace, recipeProblem } from '../sim/features/recipes'
 import { hutTrees, roleOf } from '../sim/features/workplaces'
 import { residentStatus, ROLE_NAMES } from '../sim/features/workers'
 import { countItem, spaceFor } from '../sim/inventory'
-import { isWorkday } from '../sim/time'
+import { isOpenFor } from '../sim/duty'
 import type { BuildingEntity, GameState, ResidentEntity, WorkRole } from '../sim/types'
 
 export interface StaffInfo {
@@ -48,7 +48,7 @@ function problemOf(s: GameState, b: BuildingEntity, role: WorkRole): string | nu
   if (isRecipeWorkplace(b)) {
     const why = recipeProblem(s, b)
     if (why) return why
-    if (!isWorkday(s) && b.staff.length) return 'Closed for the night'
+    if (!isOpenFor(s, b) && b.staff.length) return 'Closed for the night'
     if (b.staff.length === 0 && b.staffLimit > 0) return 'Needs staff'
     return null
   }
@@ -60,7 +60,7 @@ function problemOf(s: GameState, b: BuildingEntity, role: WorkRole): string | nu
     return b.staff.length ? 'Stay here to saw until the sawyer arrives' : 'Stay here to saw, or hire a sawyer'
   }
   if (role === 'keeper' && b.sells.every((item) => countItem(b.storage, item) === 0) && b.staff.length) return 'Waiting for stock'
-  if (!isWorkday(s) && b.staff.length) return 'Closed for the night'
+  if (!isOpenFor(s, b) && b.staff.length) return 'Closed for the night'
   if (b.staff.length === 0 && b.staffLimit > 0) return 'Needs staff'
   return null
 }

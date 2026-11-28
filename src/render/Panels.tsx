@@ -86,7 +86,8 @@ function PanelBody({ id, kind }: { id: string; kind: string }) {
   switch (kind) {
     case 'resident': return <ResidentPanel id={id} />
     case 'crate':
-    case 'storageShed': return <StoragePanel id={id} />
+    case 'storageShed':
+    case 'warehouse': return <StoragePanel id={id} />
     case 'sawmill':
     case 'marketStall':
     case 'foresterHut':

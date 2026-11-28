@@ -184,6 +184,7 @@ Visitors don't block walking, as residents don't.
   - The keeper's market sale skips menu items.
   - Visitors buy only menu items that the stall sells (ticked, or surplus).
   - So surplus logs go to the market, and surplus lanterns wait for visitors.
+- **The auto-sell list holds while goods are moving.** An item stays on a stall's list while storage still has surplus, while the stall holds some it wasn't ticked for, or while a delivery of it to that stall is under way. Otherwise the goods a courier lifts out of storage would stop counting as surplus, and be carried straight back (review fix).
 - **Menu items need supply.** `needsOf` posts a menu-item need only when some source in town holds that item. This stops stalls posting deliveries for bread before there is a bakery, which would fill the jobs board with jobs that can't be done.
 - **Keepers stay for visitors.** A keeper's workload counts stock in units of 20, so a few loaves would never keep one on, and the morning rebalance would move them away. While a stall sells a visitor-menu item that it or the town holds, its workload is at least one keeper's worth (found by the balance test in task 5.1).
 - **Patience at the stall.** Visitors head for a stall that employs a keeper, not only one whose keeper is standing there at that moment. At the stall they wait up to 10 s for the keeper to be on duty before giving up, because a keeper may have stepped away to carry something.
@@ -192,7 +193,7 @@ Visitors don't block walking, as residents don't.
 ### 6. Evening hours, faster regrowth
 
 - **Evening hours.**
-  - `isWorkdayFor(s, b)`: the workday, or, with Evening hours, until `duskAt + 2/24` for a workplace with a lamp within 4 tiles.
+  - `isOpenFor(s, b)`: the workday, or, with Evening hours, until `duskAt + 2/24` for a workplace with a lamp or a Lamplight decoration within 4 tiles. The Manage panel and the card use it too.
   - `duty.onDutyAt` and the worker's night check (`plan`) use it for the resident's workplace.
   - Lamps already light up at dusk, so the open workplaces are the lit ones.
 - **Faster regrowth:** a stump on owned land adds 2 to its regrowth counter per tick instead of 1, with the ability.
@@ -220,7 +221,7 @@ Visitors don't block walking, as residents don't.
 - adds `visitors` (no visitors, next arrivals at the next whole second)
 - adds the two rules at their defaults
 - sets `recipe: null` on every building
-- ticks the menu items on every stall
+- ticks the menu items on every stall, except birdhouses: an existing town may be keeping crafted birdhouses in storage for decorating or the request board, and ticking them would send couriers to empty them into stalls
 
 Then `syncProgressQuietly` runs, so reward buildings and abilities from tiers already reached are available at once. A safety copy of the version 3 text is kept, as for earlier formats. `src/sim/fixtures/starter.v3.json` is a played version 3 starter town, captured before this change, for the upgrade tests.
 

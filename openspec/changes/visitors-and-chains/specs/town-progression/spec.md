@@ -34,7 +34,7 @@ Some tiers SHALL unlock a building: the family house (Comfort tier 4, a home for
 - **THEN** 3 residents move in over time, as for other homes
 
 ### Requirement: Tier ability: evening hours
-From Comfort tier 6, workplaces with a lamp within 4 tiles SHALL keep working for 2 in-game hours after dusk, and visitors SHALL keep coming for those 2 hours.
+From Comfort tier 6, workplaces with a lamp or a Lamplight decoration within 4 tiles SHALL keep working for 2 in-game hours after dusk, and visitors SHALL keep coming for those 2 hours.
 
 #### Scenario: Lit bakery
 - **WHEN** the town has evening hours and a bakery has a lamp beside it

@@ -56,7 +56,7 @@ describe('upgrading version 1 towns', () => {
       for (const e of Object.values(s.entities)) {
         if (e.kind !== 'building') continue
         expect('residentId' in e || 'keeperId' in e).toBe(false)
-        if (e.type === 'marketStall') expect(e.sells).toEqual(['plank', ...VISITOR_MENU]) // version 4 ticks the visitor menu
+        if (e.type === 'marketStall') expect(e.sells).toEqual(['plank', ...VISITOR_MENU.filter((i) => i !== 'birdhouse')]) // version 4 ticks the visitor menu, except birdhouses
         if (e.type === 'sawmill' || e.type === 'marketStall') expect(e.staff).toEqual([])
       }
       // Items and coins are conserved; carried goods became piles.
@@ -140,7 +140,7 @@ describe('upgrading version 1 towns: review fixes', () => {
     stall.storage[0] = { item: 'log', qty: 7 }
     const s = parseSaveText(JSON.stringify({ formatVersion: 1, savedAt: 'x', townName: 'Stall', state: raw })).state as GameState
     const after = s.entities[stall.id]
-    expect(after?.kind === 'building' && [...after.sells].sort()).toEqual(['log', 'plank', ...VISITOR_MENU].sort())
+    expect(after?.kind === 'building' && [...after.sells].sort()).toEqual(['log', 'plank', ...VISITOR_MENU.filter((i) => i !== 'birdhouse')].sort())
   })
 })
 
@@ -266,6 +266,7 @@ describe('upgrading version 3 towns', () => {
     const stall = Object.values(s.entities).find((e) => e.kind === 'building' && e.type === 'marketStall') as any
     expect(stall.sells).toContain('bread')
     expect(stall.sells).toContain('plank')
+    expect(stall.sells).not.toContain('birdhouse') // stored birdhouses stay where the player put them
     expect(s.visitors).toMatchObject({ today: 0, servedToday: 0 })
     expect(s.visitors.next.road).toBeGreaterThanOrEqual(s.tick) // the first visitor is scheduled, not yet here
     expect(s.settings.rules.maxVisitors).toBe(8)

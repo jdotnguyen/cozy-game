@@ -1,5 +1,6 @@
 // Who is working a workplace right now (workplaces spec: workplaces produce only when worked).
 // Kept free of feature imports so production, economy and workers can all use it.
+import { decorDef } from './decor'
 import { hasAbility } from './tiers'
 import { isWorkday, timeOfDay } from './time'
 import { TUNING } from './tuning'
@@ -12,10 +13,12 @@ export function isEvening(s: GameState): boolean {
   return t >= TUNING.duskAt && t < TUNING.duskAt + TUNING.eveningHours
 }
 
-/** A lamp stands within reach of this building's light. */
+/** A lamp, or a Lamplight decoration, stands within reach of this building's light. */
 export function litByLamp(s: GameState, b: BuildingEntity): boolean {
   for (const e of Object.values(s.entities)) {
-    if (e.kind === 'building' && e.type === 'lamp' && distanceToEntity(b, e.x + 0.5, e.z + 0.5) <= TUNING.eveningLampRadius) return true
+    if (e.kind !== 'building') continue
+    const light = e.type === 'lamp' || (e.type === 'decor' && decorDef(e.decor)?.set === 'lamplight')
+    if (light && distanceToEntity(b, e.x + e.w / 2, e.z + e.d / 2) <= TUNING.eveningLampRadius) return true
   }
   return false
 }

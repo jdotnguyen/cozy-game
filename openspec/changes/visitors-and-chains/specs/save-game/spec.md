@@ -36,7 +36,7 @@ Upgrading a version 3 save SHALL:
 - keep everything the town has
 - add no visitors yet, and schedule the first arrivals
 - give the new town settings their defaults
-- tick the visitor-menu items on every stall
+- tick the visitor-menu items on every stall, except birdhouses, which the player may be keeping in storage
 - make available at once the reward buildings and abilities of tiers the town has already reached, with no gifts or celebrations
 
 A safety copy of the version 3 text SHALL be kept, as for earlier versions.

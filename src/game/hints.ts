@@ -126,7 +126,8 @@ function buildingHint(s: GameState, p: Player, b: Extract<Entity, { kind: 'build
       }
     }
     case 'crate':
-    case 'storageShed': {
+    case 'storageShed':
+    case 'warehouse': {
       const active = p.backpack[p.activeSlot]
       const item = active?.item ?? (p.carried && countItem(p.backpack, p.carried) > 0 ? p.carried : null)
       return {

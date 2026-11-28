@@ -134,7 +134,7 @@ export const TIPS: readonly Tip[] = [
   {
     id: 'firstSadVisitor', topic: 'Visitors',
     text: 'A visitor left sad: what they wanted was not for sale.',
-    more: 'Click a visitor to see what they want, such as bread.\nKeep a bakery busy and a stall stocked with it.',
+    more: 'Visitors shop for bread, apple pie, birdhouses, lanterns and flower pots.\nKeep a bakery busy and a stall with a keeper stocked with them.',
     trigger: { kind: 'event', type: 'visitorLeft', match: (e) => e.type === 'visitorLeft' && e.mood === 'sad' },
   },
   {

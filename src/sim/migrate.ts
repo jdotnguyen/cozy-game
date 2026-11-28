@@ -141,7 +141,7 @@ export function migrateV3(raw: any): GameState {
     if (e.kind !== 'building') continue
     e.recipe = BUILDINGS[e.type as BuildingType]?.recipes?.[0] ?? null
     e.autoSells = []
-    if (e.type === 'marketStall') for (const item of VISITOR_MENU) if (!e.sells.includes(item)) e.sells.push(item)
+    if (e.type === 'marketStall') for (const item of VISITOR_MENU) if (item !== 'birdhouse' && !e.sells.includes(item)) e.sells.push(item)
   }
   syncProgressQuietly(s)
   return s

@@ -121,3 +121,45 @@ describe('evening hours (Comfort tier 6)', () => {
   })
 
 })
+
+describe('auto-sell surplus (Commerce tier 4)', () => {
+  function surplusTown(withAbility: boolean) {
+    const t = town()
+    if (withAbility) reach(t.s, 'commerce', 4)
+    const crate = makeBuilding(t.s, 'crate', 20, 30)
+    crate.storage[0] = { item: 'log', qty: 70 }
+    const stall = makeBuilding(t.s, 'marketStall', 30, 30)
+    const post = makeBuilding(t.s, 'courierPost', 25, 36)
+    exec(t.sim, { type: 'assignWorker', playerId: P, residentId: addResident(t.s, 30.5, 32.6).id, workplaceId: stall.id })
+    exec(t.sim, { type: 'assignWorker', playerId: P, residentId: addResident(t.s, 26, 39).id, workplaceId: post.id })
+    return { ...t, crate, stall }
+  }
+
+  it('Surplus logs: with the keep level at 40 and 70 stored, logs are sold until storage is down to 40', () => {
+    const { s, sim, crate } = surplusTown(true)
+    const coins = s.coins
+    run(sim, 90 * TICK_HZ)
+    expect(countItem(crate.storage, 'log')).toBeLessThanOrEqual(TUNING.keepLevel.default)
+    expect(countItem(crate.storage, 'log')).toBeGreaterThanOrEqual(TUNING.keepLevel.default - TUNING.courierCarry)
+    expect(s.coins).toBeGreaterThan(coins)
+  }, 30_000)
+
+  it('without the ability, unticked logs stay in storage', () => {
+    const { s, sim, crate } = surplusTown(false)
+    const coins = s.coins
+    run(sim, 60 * TICK_HZ)
+    expect(countItem(crate.storage, 'log')).toBe(70)
+    expect(s.coins).toBe(coins)
+  }, 30_000)
+})
+
+describe('evening hours and Lamplight decorations', () => {
+  it('a Round floor lamp beside a bakery keeps it open after dusk, as a lamp does', () => {
+    const t = town()
+    reach(t.s, 'comfort', 6)
+    const bakery = makeBuilding(t.s, 'bakery', 30, 30)
+    makeBuilding(t.s, 'decor', 33, 30, 0, 0, 'roundFloorLamp')
+    atTime(t.s, TUNING.duskAt + 0.01)
+    expect(isOpenFor(t.s, bakery)).toBe(true)
+  })
+})

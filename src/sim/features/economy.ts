@@ -65,7 +65,14 @@ system(21, (s) => {
     }
     surplus = [...stored].filter(([item, n]) => priceOf(item) !== null && n > s.settings.rules.keepLevel).map(([item]) => item)
   }
-  for (const e of Object.values(s.entities)) if (e.kind === 'building' && e.type === 'marketStall') e.autoSells = surplus
+  for (const e of Object.values(s.entities)) {
+    if (e.kind !== 'building' || e.type !== 'marketStall') continue
+    if (!hasAbility(s, 'autoSell')) { e.autoSells = []; continue }
+    const keep = new Set<ItemKind>(surplus)
+    for (const sl of e.storage) if (sl && !e.sells.includes(sl.item)) keep.add(sl.item)
+    for (const d of s.deliveries) if (d.to === e.id && !e.sells.includes(d.item)) keep.add(d.item)
+    e.autoSells = [...keep].filter((item) => priceOf(item) !== null)
+  }
 })
 
 /** What E sells: the highlighted slot, or else the item most recently picked up (economy spec). */
