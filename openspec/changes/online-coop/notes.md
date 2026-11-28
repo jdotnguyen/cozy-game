@@ -63,3 +63,7 @@ public PeerJS broker (0.peerjs.com) with a direct WebRTC data channel.
 - **Lost connection:** the 10-second silence drop was checked only in the loopback tests (fake timers).
 - **Three guests and "This town is full.":** checked only in the loopback tests.
 - **Strict NAT networks:** not testable here. Both contexts were on one machine.
+- **Copy button:** checked by reading the code only. It writes the code to the clipboard and reads
+  "Copied" for 1.5 s. It wasn't clicked in the browser.
+- **"This town is full." and the version mismatch:** checked only through the loopback tests. They
+  weren't stubbed in the browser.

@@ -42,16 +42,16 @@ Slices marked [UI] go to the `implementer` agent. Everything else stays in the m
 
 ## 7. Rendering and presence [UI]
 
-- [ ] 7.1 Make `Players` subscribe to the ids of present players, so joiners appear and away players vanish. Verify with two tabs, a join and a leave, in the playtest in 9.1.
-- [ ] 7.2 Name tags over other players, in roster colours, shown only with more than one player, using kit tokens. Verify in the `?ui` showcase (a name-tag sample) and in the playtest.
-- [ ] 7.3 Make `edgeArrowStore` keyed by source, with `colour` and `label` on arrows, and add a `PlayerArrows` projector. Verify with a unit test that two sources merge, and in the playtest ("Friend off-screen").
+- [x] 7.1 Make `Players` subscribe to the ids of present players, so joiners appear and away players vanish. Verify with two tabs, a join and a leave, in the playtest in 9.1.
+- [x] 7.2 Name tags over other players, in roster colours, shown only with more than one player, using kit tokens. Verify in the `?ui` showcase (a name-tag sample) and in the playtest.
+- [x] 7.3 Make `edgeArrowStore` keyed by source, with `colour` and `label` on arrows, and add a `PlayerArrows` projector. Verify with a unit test that two sources merge, and in the playtest ("Friend off-screen").
 
 ## 8. Screens and menus [UI]
 
-- [ ] 8.1 Join screen (code, name, character, remembered in prefs) and the `join` and `guest` screens in `App`, showing every failure message from the spec. Verify each message in the browser, using a stubbed transport for full and version.
-- [ ] 8.2 Invite panel (host name, code, Copy showing "Copied", the guest count, Stop inviting) and the top-bar room chip. Verify in the browser and in the `?ui` showcase.
-- [ ] 8.3 Pause menu variants (solo, host with guests and its player list with Remove, guest with Leave town), the guest Settings page showing only This device, and Joined and Left notices. Verify in the browser for each variant.
-- [ ] 8.4 Add a co-op section to the README (how to host and join, the PeerJS broker, no TURN, and that the host owns the save). Verify that the README renders and its steps match the UI.
+- [x] 8.1 Join screen (code, name, character, remembered in prefs) and the `join` and `guest` screens in `App`, showing every failure message from the spec. Verify each message in the browser, using a stubbed transport for full and version.
+- [x] 8.2 Invite panel (host name, code, Copy showing "Copied", the guest count, Stop inviting) and the top-bar room chip. Verify in the browser and in the `?ui` showcase.
+- [x] 8.3 Pause menu variants (solo, host with guests and its player list with Remove, guest with Leave town), the guest Settings page showing only This device, and Joined and Left notices. Verify in the browser for each variant.
+- [x] 8.4 Add a co-op section to the README (how to host and join, the PeerJS broker, no TURN, and that the host owns the save). Verify that the README renders and its steps match the UI.
 
 ## 9. Integration
 
