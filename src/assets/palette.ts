@@ -11,6 +11,9 @@ export const PALETTE = {
   shallowWater: '#8fdcef',
   deepWater: '#4fb3df',
   path: '#d9b98a',
+  /** Path slab and kerb, sampled from the Suburban colormap where `path-short` reads them. */
+  pathSlab: '#747990',
+  pathKerb: '#dc855e',
   road: '#cdbfa6',
   leafGreen: '#4fbf6b',
   leafDark: '#3c9f5e',

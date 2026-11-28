@@ -13,9 +13,9 @@
 
 ## 2. Path renderer
 
-- [ ] 2.1 Sample the slab and kerb colours from the Suburban colour texture at the pixels `path-short` uses, and add them to `PALETTE` as `pathSlab` and `pathKerb`. Verify by opening the lineup scene, where a drawn tile sits beside a `pathTile` model and their colours match.
-- [ ] 2.2 Replace the path branch of `src/render/Floors.tsx` with three instanced meshes: a flat slab, and low boxes for the raised kerb and its corner caps, fed by `pathKerbs`. Use the Town Square's footprint, from `town.squareId` and `map.occupant`, and road tiles as joining neighbours. Remove the random model and rotation choice; leave the road and flowerbeds as they are. Verify that `npm run typecheck` and `npm run lint` pass, and that no `tileHash` call remains in the path branch.
-- [ ] 2.3 Add a row of path shapes to `src/render/LineupScene.tsx`: straight, L, T, crossing, 2-wide lane, 3×3 plaza, a path meeting the road and a path meeting the square. Tune the raised kerb's width and height by eye. Verify with a screenshot of `/?scene=lineup` in which every shape's kerb line is unbroken.
+- [x] 2.1 Sample the slab and kerb colours from the Suburban colour texture at the pixels `path-short` uses, and add them to `PALETTE` as `pathSlab` and `pathKerb`. Verify by opening the lineup scene, where a drawn tile sits beside a `pathTile` model and their colours match.
+- [x] 2.2 Replace the path branch of `src/render/Floors.tsx` with three instanced meshes: a flat slab, and low boxes for the raised kerb and its corner caps, fed by `pathKerbs`. Use the Town Square's footprint, from `town.squareId` and `map.occupant`, and road tiles as joining neighbours. Remove the random model and rotation choice; leave the road and flowerbeds as they are. Verify that `npm run typecheck` and `npm run lint` pass, and that no `tileHash` call remains in the path branch.
+- [x] 2.3 Add a row of path shapes to `src/render/LineupScene.tsx`: straight, L, T, crossing, 2-wide lane, 3×3 plaza, a path meeting the road and a path meeting the square. Tune the raised kerb's width and height by eye. Verify with a screenshot of `/?scene=lineup` in which every shape's kerb line is unbroken.
 
 ## 3. Starter layouts
 
