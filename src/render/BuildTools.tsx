@@ -10,6 +10,7 @@ import { TUNING } from '../sim/tuning'
 import { placementProblem } from '../sim/features/building'
 import { decorDef } from '../sim/decor'
 import { NOT_ENOUGH_COINS } from '../sim/features/decorations'
+import { OVERLAY_Y } from './Floors'
 import { buyableAreas, landPrice } from '../sim/features/land'
 import { screenToWorld } from '../sim/features/movement'
 import { inBounds } from '../sim/world'
@@ -71,7 +72,7 @@ function TileMarker({ tiles, color }: { tiles: number[]; color: string }) {
   return (
     <>
       {tiles.map((i) => (
-        <mesh key={i} position={[(i % w) + 0.5, 0.05, Math.floor(i / w) + 0.5]} rotation-x={-Math.PI / 2}>
+        <mesh key={i} position={[(i % w) + 0.5, OVERLAY_Y, Math.floor(i / w) + 0.5]} rotation-x={-Math.PI / 2}>
           <planeGeometry args={[0.92, 0.92]} />
           <meshBasicMaterial color={color} transparent opacity={0.45} depthWrite={false} />
         </mesh>
@@ -209,7 +210,7 @@ function PlacementPreview({ choice, rot, cursor }: { choice: string; rot: number
           <BuildingVisual type={type} variant={0} lightOn={false} decor={decor} />
         </GhostGroup>
       </group>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0.04, 0]}>
+      <mesh rotation-x={-Math.PI / 2} position={[0, OVERLAY_Y, 0]}>
         <planeGeometry args={[w, d]} />
         <meshBasicMaterial color={problem ? '#ff8a7a' : '#8fe3a0'} transparent opacity={0.35} depthWrite={false} />
       </mesh>
@@ -251,7 +252,7 @@ function MovePreview({ id, rot, cursor }: { id: string; rot: number; cursor: [nu
 export function RadiusRing({ color = '#8fe3a0' }: { color?: string }) {
   const r = TUNING.foresterRadius
   return (
-    <mesh rotation-x={-Math.PI / 2} position={[0, 0.05, 0]}>
+    <mesh rotation-x={-Math.PI / 2} position={[0, OVERLAY_Y, 0]}>
       <ringGeometry args={[r - 0.12, r + 0.08, 64]} />
       <meshBasicMaterial color={color} transparent opacity={0.6} depthWrite={false} />
     </mesh>

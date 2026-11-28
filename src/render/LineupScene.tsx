@@ -1,6 +1,6 @@
 import { useAnimations } from '@react-three/drei'
 import { Canvas } from '@react-three/fiber'
-import { Suspense, useEffect, useRef } from 'react'
+import { Suspense, useEffect, useMemo, useRef } from 'react'
 import * as THREE from 'three'
 import type { CompositeId, ModelId, ModelRef, Vec3 } from '../assets/manifest'
 import { IsoCamera } from './IsoCamera'
@@ -9,6 +9,9 @@ import { rotatedSize } from '../sim/buildings'
 import { STARTER_LAYOUTS } from '../sim/starterTown'
 import { BuildingVisual, rotToYaw } from './Buildings'
 import { Composite, Model, useModelGltf, useModelInstance } from './models'
+import { PathSurface } from './Floors'
+import { pathKerbs } from './pathKerbs'
+import { PALETTE } from '../assets/palette'
 
 /** Dev-only scale check: open /?scene=lineup (add &x=, &z=, &vh= to zoom in). */
 function IdleCharacter({ id, position }: { id: ModelId; position: Vec3 }) {
@@ -173,9 +176,7 @@ function StarterLayouts() {
             <group position={[7.5, 0, -1.5]}>
               <BuildingVisual type="townSquare" variant={0} />
             </group>
-            {layout.paths.map(([x, z]) => (
-              <Model key={`p${x},${z}`} id="pathTile" position={[x + 0.5, 0, z + 0.5]} />
-            ))}
+            <LayoutPaths paths={layout.paths} />
             {layout.pieces.map((piece, i) => {
               const [w, d] = rotatedSize(piece.type, piece.rot)
               return (
@@ -188,6 +189,80 @@ function StarterLayouts() {
         )
       })}
     </>
+  )
+}
+
+/** A layout's paths, kerbed as in game, in the layout's frame from row -3 (the square at columns 6..8, rows -3..-1). */
+function LayoutPaths({ paths }: { paths: [number, number][] }) {
+  const { kerbs, w } = useMemo(() => {
+    // Size the grid to the layout, so a wider or deeper layout never wraps onto the next row.
+    const w = Math.max(15, ...paths.map(([x]) => x + 2))
+    const h = Math.max(16, ...paths.map(([, z]) => z + 5))
+    const on = new Set(paths.map(([x, z]) => (z + 3) * w + x))
+    const square = (i: number) => i % w >= 6 && i % w <= 8 && Math.floor(i / w) < 3
+    return { kerbs: pathKerbs(w, h, (i) => on.has(i), (i) => on.has(i) || square(i)), w }
+  }, [paths])
+  return (
+    <group position={[0, 0, -3]}>
+      <PathSurface kerbs={kerbs} w={w} />
+    </group>
+  )
+}
+
+/**
+ * Path shapes for tuning the kerb by eye (connected-paths task 2.3): a straight, an L, a T, a crossing,
+ * a 2-wide lane, a plaza, a path meeting the road and one meeting the square, then a `pathTile` model
+ * for comparing colours. '#' path, 'R' road, 'Q' square.
+ */
+const PATH_SHAPES: string[][] = [
+  ['#####'],
+  ['#..', '#..', '###'],
+  ['###', '.#.', '.#.'],
+  ['.#.', '###', '.#.'],
+  ['####', '####'],
+  ['###', '###', '###'],
+  ['RRRR', '.#..', '.##.'],
+  ['QQQ', 'QQQ', 'QQQ', '###', '.#.'],
+]
+const PATH_ROW_Z = 48
+
+function PathShapes() {
+  const grid = useMemo(() => {
+    const gap = 2
+    const h = Math.max(...PATH_SHAPES.map((s) => s.length))
+    const rows: string[][] = Array.from({ length: h }, () => [])
+    const squares: number[] = []
+    let x0 = 0
+    for (const shape of PATH_SHAPES) {
+      const sw = (shape[0] as string).length
+      if (shape.some((r) => r.includes('Q'))) squares.push(x0)
+      for (let z = 0; z < h; z++) for (let dx = 0; dx < sw + gap; dx++) (rows[z] as string[])[x0 + dx] = shape[z]?.[dx] ?? '.'
+      x0 += sw + gap
+    }
+    const w = x0
+    const cell = (i: number) => (rows[Math.floor(i / w)] as string[])[i % w]
+    const kerbs = pathKerbs(w, h, (i) => cell(i) === '#', (i) => '#RQ'.includes(cell(i) ?? '.'))
+    const road: [number, number][] = []
+    rows.forEach((r, z) => r.forEach((c, x) => { if (c === 'R') road.push([x, z]) }))
+    return { w, h, kerbs, road, squares }
+  }, [])
+  return (
+    <group position={[0, 0, PATH_ROW_Z]}>
+      <TileGrid w={grid.w + 3} d={grid.h} />
+      <PathSurface kerbs={grid.kerbs} w={grid.w} />
+      {grid.road.map(([x, z]) => (
+        <mesh key={`r${x},${z}`} rotation-x={-Math.PI / 2} position={[x + 0.5, 0.006, z + 0.5]} receiveShadow>
+          <planeGeometry args={[0.96, 0.96]} />
+          <meshStandardMaterial color={PALETTE.road} roughness={0.95} />
+        </mesh>
+      ))}
+      {grid.squares.map((x) => (
+        <group key={x} position={[x + 1.5, 0, 1.5]}>
+          <BuildingVisual type="townSquare" variant={0} />
+        </group>
+      ))}
+      <Model id="pathTile" position={[grid.w + 1.5, 0, 1.5]} />
+    </group>
   )
 }
 
@@ -229,6 +304,7 @@ export function LineupScene() {
         ))}
         <DecorSets />
         <StarterLayouts />
+        <PathShapes />
       </Suspense>
     </Canvas>
   )

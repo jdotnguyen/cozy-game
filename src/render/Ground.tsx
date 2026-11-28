@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { PALETTE } from '../assets/palette'
 import { useSimSelector } from '../game/hooks'
 import { Floor, Terrain, type GameState } from '../sim'
+import { OVERLAY_Y } from './Floors'
 
 const C = {
   grass: new THREE.Color(PALETTE.grass),
@@ -96,7 +97,7 @@ export function OwnedBoundary() {
   const geo = useMemo(() => {
     const { cols, rows, owned, areaSize: a } = land
     const pts: number[] = []
-    const y = 0.04
+    const y = OVERLAY_Y
     const isOwned = (x: number, z: number) => x >= 0 && z >= 0 && x < cols && z < rows && owned[z * cols + x]
     for (let az = 0; az < rows; az++) {
       for (let ax = 0; ax < cols; ax++) {
