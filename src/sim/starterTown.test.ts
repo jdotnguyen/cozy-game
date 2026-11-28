@@ -186,11 +186,13 @@ function oneGroup(tiles: [number, number][]): boolean {
 }
 
 describe('starter layouts join up (connected-paths)', () => {
-  it('in each layout’s own frame, every building except lamps faces a path or the square', () => {
+  it('in each layout’s own frame, every building except lamps faces a path', () => {
     const bad: string[] = []
     for (const layout of STARTER_LAYOUTS) {
       const paths = new Set(layout.paths.map(([x, z]) => `${x},${z}`))
-      const reached = ([x, z]: [number, number]) => paths.has(`${x},${z}`) || (z === -1 && x >= 6 && x <= 8)
+      // Only paths count here: a sideways shift moves the layout along the square, so the square's side
+      // isn't in front of the same pieces in every fitting (the world check covers the square).
+      const reached = ([x, z]: [number, number]) => paths.has(`${x},${z}`)
       for (const piece of layout.pieces) {
         if (NO_FRONT.has(piece.type)) continue
         const [w, d] = rotatedSize(piece.type, piece.rot)

@@ -59,6 +59,9 @@ function TownPaths() {
   return <PathSurface kerbs={kerbs} w={w} />
 }
 
+/** Flat ground overlays (brush, footprint, ring, land border) sit above the kerb tops so kerbs never hide them. */
+export const OVERLAY_Y = 0.07
+
 /** Path look, tuned in the lineup scene (connected-paths design, Decision 1). Units are tiles. */
 export const PATH_LOOK = {
   /** Height of the slab's top, as the old path models sat. */

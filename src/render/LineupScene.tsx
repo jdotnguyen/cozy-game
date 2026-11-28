@@ -192,16 +192,19 @@ function StarterLayouts() {
   )
 }
 
-/** A layout's paths, kerbed as in game: the frame is 15 tiles wide from row -3, the square at columns 6..8, rows -3..-1. */
+/** A layout's paths, kerbed as in game, in the layout's frame from row -3 (the square at columns 6..8, rows -3..-1). */
 function LayoutPaths({ paths }: { paths: [number, number][] }) {
-  const kerbs = useMemo(() => {
-    const on = new Set(paths.map(([x, z]) => (z + 3) * 15 + x))
-    const square = (i: number) => i % 15 >= 6 && i % 15 <= 8 && Math.floor(i / 15) < 3
-    return pathKerbs(15, 16, (i) => on.has(i), (i) => on.has(i) || square(i))
+  const { kerbs, w } = useMemo(() => {
+    // Size the grid to the layout, so a wider or deeper layout never wraps onto the next row.
+    const w = Math.max(15, ...paths.map(([x]) => x + 2))
+    const h = Math.max(16, ...paths.map(([, z]) => z + 5))
+    const on = new Set(paths.map(([x, z]) => (z + 3) * w + x))
+    const square = (i: number) => i % w >= 6 && i % w <= 8 && Math.floor(i / w) < 3
+    return { kerbs: pathKerbs(w, h, (i) => on.has(i), (i) => on.has(i) || square(i)), w }
   }, [paths])
   return (
     <group position={[0, 0, -3]}>
-      <PathSurface kerbs={kerbs} w={15} />
+      <PathSurface kerbs={kerbs} w={w} />
     </group>
   )
 }

@@ -44,11 +44,14 @@ export function pathKerbs(w: number, h: number, isPath: (i: number) => boolean, 
         open[side] = joined(x + dx, z + dz)
         if (!open[side]) out.edges.push({ tile: i, side })
       }
-      // An inner corner: both sides run on, but the tile between them doesn't.
+      // An inner corner: both neighbours across it are paths (so their kerbs meet here), but the
+      // tile between them doesn't join. Next to road or square there is no kerb to meet.
       for (const [corner, a, b] of CORNERS) {
-        if (!open[a] || !open[b]) continue
         const [ax, az] = SIDE_STEP[a]
         const [bx, bz] = SIDE_STEP[b]
+        const pa = at(x + ax, z + az)
+        const pb = at(x + bx, z + bz)
+        if (pa < 0 || pb < 0 || !isPath(pa) || !isPath(pb)) continue
         if (!joined(x + ax + bx, z + az + bz)) out.caps.push({ tile: i, corner })
       }
     }

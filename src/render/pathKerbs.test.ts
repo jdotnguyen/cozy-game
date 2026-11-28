@@ -66,8 +66,8 @@ describe('pathKerbs', () => {
     const { edgesAt, capsAt } = kerbsOf(['.QQQ.', '.###R', '.....'])
     expect(edgesAt(2, 1)).toEqual(['s'])
     expect(edgesAt(3, 1)).toEqual(['s'])
-    expect(edgesAt(1, 1)).toEqual(['s', 'w']) // north of it is grass, not square
-    expect(capsAt(3, 1)).toEqual(['ne']) // square to the north, road to the east, grass between
+    expect(edgesAt(1, 1)).toEqual(['s', 'w']) // the square is north (joined); only the west is grass
+    expect(capsAt(3, 1)).toEqual([]) // square north, road east: no kerbs meet in that corner, so no cap
   })
 
   it('tiles off the map never join, so a path on the edge is kerbed there', () => {
