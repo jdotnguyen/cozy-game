@@ -14,6 +14,8 @@ const params = new URLSearchParams(window.location.search)
 // Development only: the condition is false in production builds, so the browser is left out.
 const AssetBrowser = import.meta.env.DEV ? lazy(() => import('./dev/AssetBrowser')) : null
 
+const UiShowcase = import.meta.env.DEV ? lazy(() => import('./dev/UiShowcase')) : null
+
 type Screen =
   | { id: 'title'; error?: string }
   | { id: 'setup' }
@@ -54,6 +56,13 @@ export function App() {
     return (
       <Suspense fallback={null}>
         <AssetBrowser />
+      </Suspense>
+    )
+  }
+  if (UiShowcase && params.has('ui')) {
+    return (
+      <Suspense fallback={null}>
+        <UiShowcase />
       </Suspense>
     )
   }

@@ -42,7 +42,7 @@ export function Celebrations() {
   }, [session])
 
   if (!shown) return null
-  const gift = shown.gift > 0 ? <div className="gift">+{shown.gift} 🪙</div> : null
+  const gift = shown.gift > 0 ? <div className="gift chip" data-role="reward">+{shown.gift} 🪙</div> : null
   if (shown.kind === 'level') {
     return (
       <div key={shown.key} className="celebrate level" role="status" aria-live="polite">

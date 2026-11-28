@@ -1,0 +1,158 @@
+/*
+ * Shared UI primitives (ui-style spec): panel, tabs, chip, list row, toggle and counter.
+ * Buttons live in styles.css because every <button> gets them. Values come only from tokens.css.
+ */
+
+/* ---------------- Panel / card ---------------- */
+.panel {
+  --panel-pad: var(--space-4);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-height: var(--panel-max, 70vh);
+  padding: var(--panel-pad);
+  background: var(--paper);
+  color: var(--ink);
+  border-radius: var(--radius-panel);
+  box-shadow: var(--shadow);
+  font-size: var(--text-body);
+  transform-origin: var(--panel-origin, 50% 0%);
+  animation: ui-pop-in var(--dur-pop) var(--ease-pop) both;
+}
+.panel[data-leaving] { animation: ui-fade-out var(--dur-base) ease-out both; pointer-events: none; }
+/* Header stays put; only the body scrolls when the panel is taller than the screen allows. */
+.panel-head { display: flex; align-items: center; gap: var(--space-2); flex: none; }
+.panel-head > h2, .panel-head > h3, .panel-head > h4 { margin: 0; flex: 1; font-size: var(--text-heading); }
+.panel-body { display: flex; flex-direction: column; gap: var(--space-2); overflow: auto; min-height: 0; overscroll-behavior: contain; }
+/* World cards: same surface and text styles, one padding step smaller. */
+.panel.compact {
+  --panel-pad: var(--space-3);
+  gap: var(--space-2);
+  border-radius: var(--radius-button);
+  font-size: var(--text-small);
+}
+.panel.compact .panel-head > h2, .panel.compact .panel-head > h3, .panel.compact .panel-head > h4 { font-size: var(--text-body); }
+
+/* ---------------- Tab bar ---------------- */
+.tabs {
+  display: flex;
+  gap: var(--space-1);
+  padding: var(--space-1);
+  background: var(--paper-2);
+  border-radius: var(--radius-button);
+  flex: none;
+}
+.tabs > button {
+  --btn-face: transparent;
+  --btn-lip: 0px;
+  --btn-h: var(--button-h-small);
+  --btn-text: var(--text-small);
+  --btn-pad: var(--space-3);
+  flex: 1;
+  margin-bottom: 0;
+  box-shadow: none;
+}
+.tabs > button:hover:not(:disabled) { --btn-face: var(--paper-3); }
+.tabs > button:focus-visible, .tabs > button[aria-selected='true']:focus-visible, .tabs > button[data-state='focus'], .tabs > button[aria-selected='true'][data-state='focus'] { box-shadow: var(--focus-ring); }
+.tabs > button[aria-selected='true'] {
+  --btn-face: var(--info-face);
+  --btn-label: var(--info-label);
+  --btn-lip-colour: var(--info-lip);
+  box-shadow: 0 3px 0 var(--info-lip);
+}
+
+/* ---------------- Chip / badge ---------------- */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-pill);
+  background: var(--paper-2);
+  color: var(--ink);
+  font-size: var(--text-small);
+  font-weight: var(--weight-button);
+  white-space: nowrap;
+}
+.chip[data-role='go'] { background: var(--go-face); color: var(--go-label); }
+.chip[data-role='danger'] { background: var(--danger-face); color: var(--danger-label); }
+.chip[data-role='reward'] { background: var(--reward-face); color: var(--reward-label); }
+.chip[data-role='info'] { background: var(--info-face); color: var(--info-label); }
+
+/* ---------------- List row ----------------
+ * Rows are grouped by a soft background and spacing, never by a rule line under each row. */
+.list-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-small);
+  background: var(--paper-3);
+  font-size: var(--text-small);
+}
+.list-row > .grow { flex: 1; min-width: 0; }
+.list-row > button { margin-bottom: 0; }
+.list-row[data-state='done'] { color: var(--ink-soft); background: transparent; }
+.list-row[data-state='selected'] { background: var(--info-tint); }
+.list-row[data-state='reward'] { background: var(--reward-tint); }
+.list-group { display: flex; flex-direction: column; gap: var(--space-1); }
+
+/* ---------------- Toggle (a switch) ----------------
+ * <button class="toggle" role="switch" aria-checked="true|false"> with an optional text label. */
+button.toggle {
+  --btn-face: transparent;
+  --btn-lip: 0px;
+  --btn-h: var(--button-h-small);
+  --btn-pad: 0px;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: 0;
+  box-shadow: none;
+  font-size: var(--text-small);
+}
+button.toggle::before {
+  content: '';
+  flex: none;
+  width: 48px;
+  height: 28px;
+  border-radius: var(--radius-pill);
+  background: var(--neutral-lip);
+  box-shadow: inset 0 2px 0 var(--shadow-colour);
+  transition: background-color var(--dur-base) ease-out;
+}
+button.toggle::after {
+  content: '';
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin-left: 3px;
+  border-radius: 50%;
+  background: var(--paper);
+  box-shadow: 0 2px 0 var(--shadow-colour-strong);
+  transition: transform var(--dur-pop) var(--ease-pop);
+}
+button.toggle { position: relative; }
+button.toggle[aria-checked='true']::before { background: var(--go-face); }
+button.toggle[aria-checked='true']::after { transform: translateX(20px); }
+button.toggle:focus-visible { box-shadow: var(--focus-ring); }
+
+/* ---------------- Counter ---------------- */
+.counter { display: inline-flex; align-items: center; gap: var(--space-1); font-variant-numeric: tabular-nums; }
+.counter > .bump-target { display: inline-flex; align-items: center; gap: var(--space-1); }
+.counter > .bump-target.bump { animation: ui-bump var(--dur-pop) var(--ease-pop); }
+
+/* ---------------- Shared motion ---------------- */
+@keyframes ui-pop-in {
+  from { opacity: 0; transform: scale(var(--pop-from)); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ui-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes ui-fade-out { from { opacity: 1; } to { opacity: 0; } }
+@keyframes ui-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(var(--bump-scale)); }
+  100% { transform: scale(1); }
+}

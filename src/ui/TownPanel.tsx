@@ -1,16 +1,19 @@
+import type { CSSProperties } from 'react'
 import { jsonEqual, useSession, useSimSelector, useUi } from '../game/hooks'
 import { BAR_NAMES, hasAbility, levelName, levelProgress, tierOf, tierProgress } from '../sim/features/progression'
 import { BARS } from '../sim/types'
+import { Panel } from './kit/Panel'
 import { BAR_ICONS, levelBadgeText, nextRewardLabel, tierScoreText } from './progressLabels'
 
 /** The level badge in the top bar: rank, level and a thin progress bar; click toggles the Town panel. */
 export function LevelBadge() {
   const session = useSession()
   const info = useSimSelector((s) => ({ level: s.progress.level, stars: s.progress.stars, frac: levelProgress(s) }), jsonEqual)
+  const townOpen = useUi((u) => u.townOpen)
   return (
-    <button type="button" className="level-badge" title="Town level (T)" onClick={() => session.setUi({ townOpen: !session.ui.townOpen })}>
+    <button type="button" className="level-badge" title="Town level (T)" data-sfx={townOpen ? 'close' : 'open'} onClick={() => session.setUi({ townOpen: !session.ui.townOpen })}>
       <span>{levelBadgeText(info.level, levelName(info.level), info.stars)}</span>
-      <span className="meter" aria-hidden="true"><span style={{ width: `${Math.round(info.frac * 100)}%` }} /></span>
+      <span className="meter" aria-hidden="true"><span style={{ '--fill': `${Math.round(info.frac * 100)}%` } as CSSProperties} /></span>
     </button>
   )
 }
@@ -30,35 +33,43 @@ export function TownPanel() {
     }),
     jsonEqual,
   )
-  if (!open) return null
   return (
-    <aside className="side-panel town" aria-label="Town">
-      <h3>
-        🏘️ {levelName(data.level)} · Lv {data.level}
-        <button type="button" className="ghost" aria-label="Close town panel" onClick={() => session.setUi({ townOpen: false })} style={{ padding: '0 8px' }}>
+    <Panel
+      open={open}
+      as="aside"
+      className="side-panel town"
+      aria-label="Town"
+      title={`🏘️ ${levelName(data.level)} · Lv ${data.level}`}
+      actions={
+        <button type="button" data-role="ghost" data-size="sm" data-sfx="close" aria-label="Close town panel" onClick={() => session.setUi({ townOpen: false })}>
           ×
         </button>
-      </h3>
+      }
+    >
       {data.stars > 0 && <div className="muted">{'★'.repeat(Math.min(data.stars, 10))} {data.stars} {data.stars === 1 ? 'star' : 'stars'}</div>}
       <div className="muted">Visitors today: {data.visitorsToday}, {data.visitorsServed} served</div>
-      {data.bars.map(({ bar, best }) => {
-        const next = nextRewardLabel(bar, best)
-        return (
-          <div key={bar} className="bar-row">
-            <div className="bar-head">
-              <span>{BAR_ICONS[bar]} {BAR_NAMES[bar]}</span>
-              <span className="tier">Tier {tierOf(best)}</span>
+      <div className="list-group">
+        {data.bars.map(({ bar, best }) => {
+          const next = nextRewardLabel(bar, best)
+          return (
+            <div key={bar} className="list-row bar-row">
+              <div className="grow">
+                <div className="bar-head">
+                  <span>{BAR_ICONS[bar]} {BAR_NAMES[bar]}</span>
+                  <span className="tier">Tier {tierOf(best)}</span>
+                </div>
+                <div className="meter"><span style={{ '--fill': `${Math.round(tierProgress(best) * 100)}%` } as CSSProperties} /></div>
+                <div className="muted">{tierScoreText(best)}{next ? ` · Next: ${next}` : ''}</div>
+              </div>
             </div>
-            <div className="meter"><span style={{ width: `${Math.round(tierProgress(best) * 100)}%` }} /></div>
-            <div className="muted">{tierScoreText(best)}{next ? ` · Next: ${next}` : ''}</div>
-          </div>
-        )
-      })}
+          )
+        })}
+      </div>
       {data.travel && (
-        <button type="button" className="primary" onClick={() => session.send({ type: 'travelToSquare' })}>
+        <button type="button" data-role="go" onClick={() => session.send({ type: 'travelToSquare' })}>
           Go to the square (H)
         </button>
       )}
-    </aside>
+    </Panel>
   )
 }

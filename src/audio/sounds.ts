@@ -3,7 +3,7 @@
 // public/assets/audio/sfx/<pack>/. A slot with no files falls back to a synthesised placeholder.
 import type { SimEvent } from '../sim'
 
-export type Sfx = 'chop' | 'fell' | 'saw' | 'mine' | 'pickup' | 'drop' | 'place' | 'build' | 'coin' | 'deliver' | 'craft' | 'hired' | 'fanfare' | 'bump' | 'click' | 'chime' | 'levelUp' | 'star'
+export type Sfx = 'chop' | 'fell' | 'saw' | 'mine' | 'pickup' | 'drop' | 'place' | 'build' | 'coin' | 'deliver' | 'craft' | 'hired' | 'fanfare' | 'bump' | 'click' | 'chime' | 'levelUp' | 'star' | 'uiConfirm' | 'uiBack' | 'uiToggle' | 'uiOpen' | 'uiClose'
 
 const series = (pack: string, name: string, from: number, to: number, pad = 3) =>
   Array.from({ length: to - from + 1 }, (_, i) => `${pack}/${name}${String(from + i).padStart(pad, '0')}.ogg`)
@@ -30,6 +30,12 @@ export const SOUND_FILES: Record<Sfx, string[]> = {
   chime: ['interface/glass_002.ogg', 'interface/glass_003.ogg'],
   levelUp: ['jingles/jingles_PIZZI03.ogg'],
   star: ['jingles/jingles_HIT04.ogg'],
+  // Interface sounds by button kind (art-and-audio Sound; ui-foundation design decision 5).
+  uiConfirm: series('interface', 'confirmation_', 3, 4),
+  uiBack: series('interface', 'back_', 3, 4),
+  uiToggle: series('interface', 'toggle_', 1, 4),
+  uiOpen: series('interface', 'open_', 1, 4),
+  uiClose: series('interface', 'close_', 1, 4),
 }
 
 /** Slots that play at their natural pitch (melodic jingles sound wrong pitch-shifted). */
@@ -55,6 +61,11 @@ export const SYNTH: Record<Sfx, [number, number, number, OscillatorType, number]
   chime: [1319, 1760, 0.3, 'sine', 0.18],
   levelUp: [523, 1319, 0.5, 'triangle', 0.25],
   star: [880, 1760, 0.4, 'triangle', 0.25],
+  uiConfirm: [660, 990, 0.12, 'triangle', 0.18],
+  uiBack: [520, 390, 0.1, 'sine', 0.16],
+  uiToggle: [700, 900, 0.05, 'square', 0.08],
+  uiOpen: [440, 660, 0.09, 'sine', 0.16],
+  uiClose: [660, 440, 0.09, 'sine', 0.16],
 }
 
 export interface SoundCue {

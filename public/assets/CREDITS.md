@@ -26,4 +26,6 @@ Saw sound (audio/sfx/generated/) generated with ElevenLabs (https://elevenlabs.i
 
 Music from Open Lofi by btahir (https://github.com/btahir/open-lofi), CC0 1.0. Track list: src/audio/tracks.ts.
 
+Font: Fredoka, Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One), licensed under the SIL Open Font License 1.1 (https://openfontlicense.org). Bundled via @fontsource-variable/fredoka.
+
 Kenney asks for nothing, but credit is appreciated. Thank you, Kenney!

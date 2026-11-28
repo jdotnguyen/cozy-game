@@ -8,6 +8,7 @@ import { decorDef } from '../sim/decor'
 import { abilityLabel, hasAbility } from '../sim/tiers'
 import { decorChoice, decorGroups, menuEntry, parseBuildChoice } from './buildModel'
 import { itemIcon } from './icons'
+import { Panel } from './kit/Panel'
 import './build.css'
 
 function costText(type: BuildingType): string {
@@ -34,16 +35,14 @@ export function BuildMenu() {
   const markType = target?.kind === 'build' ? target.building : null
   const markTool = target?.kind === 'tool' ? target.tool : null
   const mark = (on: boolean) => (on ? ' tracked' : '')
-  if (mode.kind === 'play') return null
   const tool = (label: string, active: boolean, onClick: () => void, hint?: string, toolKey?: string) => (
-    <button type="button" className={`build-item ${active ? 'on' : ''}${mark(markTool !== null && toolKey === markTool)}`} onClick={onClick}>
+    <button type="button" className={`build-item${mark(markTool !== null && toolKey === markTool)}`} data-role={active ? 'info' : undefined} onClick={onClick}>
       <span>{label}</span>
       {hint && <span className="cost">{hint}</span>}
     </button>
   )
   return (
-    <div className="build-menu" role="menu" aria-label="Build menu">
-      <h3>Build</h3>
+    <Panel open={mode.kind !== 'play'} className="build-menu" role="menu" aria-label="Build menu" title="Build">
       {entries.map(({ type, available, note }) => {
         const def = BUILDINGS[type]
         if (!available) {
@@ -59,7 +58,8 @@ export function BuildMenu() {
           <button
             key={type}
             type="button"
-            className={`build-item ${mode.kind === 'build' && mode.building === type ? 'on' : ''}${mark(markType === type)}`}
+            className={`build-item${mark(markType === type)}`}
+            data-role={mode.kind === 'build' && mode.building === type ? 'info' : undefined}
             onClick={() => setMode(session, { kind: 'build', building: type, rot: mode.kind === 'build' ? mode.rot : 0 })}
           >
             <span>
@@ -96,7 +96,8 @@ export function BuildMenu() {
                 <button
                   key={p.id}
                   type="button"
-                  className={`build-item ${mode.kind === 'build' && mode.building === choice ? 'on' : ''}${p.affordable ? '' : ' poor'}`}
+                  className={`build-item${p.affordable ? '' : ' poor'}`}
+                  data-role={mode.kind === 'build' && mode.building === choice ? 'info' : undefined}
                   onClick={() => setMode(session, { kind: 'build', building: choice, rot: mode.kind === 'build' ? mode.rot : 0 })}
                 >
                   <span>{p.name}</span>
@@ -112,7 +113,7 @@ export function BuildMenu() {
           </div>
         ),
       )}
-    </div>
+    </Panel>
   )
 }
 

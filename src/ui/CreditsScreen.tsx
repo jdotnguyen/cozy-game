@@ -36,10 +36,14 @@ export function CreditsScreen({ onBack }: { onBack: () => void }) {
             ))}
           </ul>
         )}
+        <h3>Font</h3>
+        <p>
+          <a href="https://fonts.google.com/specimen/Fredoka" target="_blank" rel="noreferrer">Fredoka</a> by The Fredoka Project Authors (SIL Open Font License 1.1).
+        </p>
         <h3>Inspiration</h3>
         <p>Go-Go Town! by Prideful Sloth.</p>
         <div className="row end">
-          <button type="button" className="primary" onClick={onBack}>
+          <button type="button" data-role="go" onClick={onBack}>
             Back
           </button>
         </div>

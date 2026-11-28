@@ -1,24 +1,78 @@
-/* Build menu extras, tracking marks and edge arrows (new-game-progression, 6.4/6.5). */
-.build-item.tracked, .jobs-tab.tracked {
-  outline: 3px solid #ffcf5a; outline-offset: 1px; animation: track-pulse 1.4s ease-in-out infinite;
+/* Build menu, tracking marks and edge arrows, on the design tokens (ui-style spec). */
+
+/* ---------------- Build menu ---------------- */
+.build-menu {
+  --panel-max: calc(100vh - 170px);
+  --panel-origin: 0% 0%;
+  position: absolute;
+  left: var(--space-3);
+  top: 64px;
+  width: 260px;
+  gap: var(--space-2);
 }
-@keyframes track-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 207, 90, 0.7); } 50% { box-shadow: 0 0 0 7px rgba(255, 207, 90, 0); } }
-.build-item.poor { opacity: 0.6; }
-.build-item.poor .cost { color: #c0503c; }
-.decor-set { display: flex; flex-direction: column; gap: 4px; padding: 2px 0; }
-.decor-set summary { cursor: pointer; font-weight: 700; font-size: 14px; padding: 4px 6px; }
-.decor-set > .build-item { margin: 2px 0 0 10px; }
-.decor-set.locked { opacity: 0.55; padding: 4px 6px; font-size: 14px; }
-.decor-set.locked .cost { font-size: 12px; color: var(--ink-soft); }
+.build-menu .panel-body { gap: var(--space-2); padding-bottom: var(--space-1); }
+.build-menu .panel-body > h3 { margin: var(--space-3) 0 0; font-size: var(--text-heading); }
+
+.build-item {
+  --btn-h: var(--button-h);
+  --btn-pad: var(--space-3);
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  padding: var(--space-2) var(--btn-pad);
+  text-align: left;
+  font-size: var(--text-body);
+}
+.build-item .cost { font-size: var(--text-small); font-weight: var(--weight-body); color: var(--ink-soft); }
+.build-item[data-role='info'] .cost { color: inherit; }
+
+/* Entries the player can't afford look disabled: flat, faded and still (they stay clickable, as before). */
+button.build-item.poor, button.build-item.poor:hover, button.build-item.poor:active { --btn-lip-now: 0px; --btn-lift: 0px; --btn-scale: 1; opacity: 0.5; box-shadow: none; filter: saturate(0.6); transform: translateY(var(--btn-lip)); }
+.build-item.poor .cost { color: var(--problem); }
+button.build-item.poor:focus-visible { box-shadow: var(--focus-ring); }
+
+/* The tracked goal's entry, and the Jobs button when a job goal is tracked. */
+.build-item.tracked, .jobs-tab.tracked { outline: 3px solid var(--info-face); outline-offset: 2px; animation: track-pulse 1.4s ease-in-out infinite; }
+@keyframes track-pulse { 0%, 100% { outline-color: var(--info-face); } 50% { outline-color: var(--info-tint); } }
+
+/* Decoration sets */
+.decor-set { display: flex; flex-direction: column; gap: var(--space-2); }
+.decor-set summary {
+  cursor: pointer;
+  font-weight: var(--weight-heading);
+  font-size: var(--text-body);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-small);
+  background: var(--paper-3);
+}
+.decor-set[open] summary { background: var(--paper-2); }
+.decor-set > .build-item { margin-left: var(--space-3); }
+.decor-set.locked { flex-direction: column; gap: 2px; padding: var(--space-2) var(--space-3); color: var(--ink-soft); font-size: var(--text-body); }
+.decor-set.locked .cost { font-size: var(--text-small); }
+
+/* ---------------- Edge arrows (objective tracking) ---------------- */
 .edge-arrows { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
-.edge-arrow {
-  position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; pointer-events: none; transform-origin: 50% 50%;
-}
+.edge-arrow { position: absolute; left: var(--x); top: var(--y); width: 32px; height: 32px; margin: -16px 0 0 -16px; pointer-events: none; transform-origin: 50% 50%; transform: rotate(var(--angle)); }
 .edge-arrow::before {
-  content: ''; display: block; width: 28px; height: 28px; background: #ffcf5a; border: 3px solid #7a5a1a; border-radius: 50%;
-  box-sizing: border-box; animation: track-pulse 1.4s ease-in-out infinite;
+  content: '';
+  display: block;
+  width: 32px;
+  height: 32px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  background: var(--reward-face);
+  border: 3px solid var(--reward-lip);
+  box-shadow: var(--shadow-soft);
 }
 .edge-arrow span {
-  position: absolute; left: 5px; top: 5px; width: 18px; height: 18px; font-size: 16px; line-height: 18px; text-align: center; color: #5a3d0c; font-weight: 900;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: var(--text-body);
+  font-weight: var(--weight-heading);
+  color: var(--reward-label);
 }
-.job-name { padding: 0 6px; }
+
+.job-name { padding: 0 var(--space-2); }

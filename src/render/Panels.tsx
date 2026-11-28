@@ -1,5 +1,5 @@
 import { useFrame } from '@react-three/fiber'
-import type { ReactNode } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { jsonEqual, useSession, useSimSelector, useUi } from '../game/hooks'
 import { joblessResidents, workplaceInfo } from '../game/workplaceInfo'
 import { ITEMS, TUNING, type BuildingEntity, type BuildingType, type Entity, type ItemKind, type RecipeId, type ResidentEntity } from '../sim'
@@ -67,7 +67,7 @@ function PanelFor({ id }: { id: string }) {
 function Close() {
   const session = useSession()
   return (
-    <button type="button" aria-label="Close" onClick={() => session.setUi({ panel: null })} style={{ float: 'right', padding: '0 6px', marginLeft: 8 }}>
+    <button type="button" className="close" data-size="sm" aria-label="Close" onClick={() => session.setUi({ panel: null })}>
       ×
     </button>
   )
@@ -130,12 +130,12 @@ function StoragePanel({ id }: { id: string }) {
       <div className="items">{stored.length ? stored.map((sl, i) => <span key={i}>{itemIcon(sl.item)} {sl.qty}</span>) : <span>Empty</span>}</div>
       <div className="actions">
         {[...new Set(stored.map((sl) => sl.item))].map((item) => (
-          <button key={`o-${item}`} type="button" onClick={() => session.send({ type: 'storageTransfer', id, item, qty: 99, dir: 'out' })}>
+          <button key={`o-${item}`} type="button" data-size="sm" onClick={() => session.send({ type: 'storageTransfer', id, item, qty: 99, dir: 'out' })}>
             Take {itemIcon(item)}
           </button>
         ))}
         {carried.map((item) => (
-          <button key={`i-${item}`} type="button" onClick={() => session.send({ type: 'storageTransfer', id, item, qty: countItem(pack, item), dir: 'in' })}>
+          <button key={`i-${item}`} type="button" data-size="sm" onClick={() => session.send({ type: 'storageTransfer', id, item, qty: countItem(pack, item), dir: 'in' })}>
             Store {itemIcon(item)}
           </button>
         ))}
@@ -207,7 +207,7 @@ function RecipeDetails({ id }: { id: string }) {
           const def = RECIPES[r]
           const ok = avail.includes(r)
           return (
-            <button key={r} type="button" className={b.recipe === r ? 'on' : ''} disabled={!ok} title={ok ? undefined : `Unlocks at ${buildingUnlockLabel(def.gate as BuildingType)}`} onClick={() => session.send({ type: 'setRecipe', buildingId: id, recipe: r })}>
+            <button key={r} type="button" data-size="sm" data-role={b.recipe === r ? 'info' : undefined} disabled={!ok} title={ok ? undefined : `Unlocks at ${buildingUnlockLabel(def.gate as BuildingType)}`} onClick={() => session.send({ type: 'setRecipe', buildingId: id, recipe: r })}>
               {def.name}{ok ? '' : ` · unlocks at ${buildingUnlockLabel(def.gate as BuildingType)}`}
             </button>
           )
@@ -219,7 +219,7 @@ function RecipeDetails({ id }: { id: string }) {
         {waiting.map((sl, i) => <span key={`w${i}`} title="Waiting for a courier">{itemIcon(sl.item)} {sl.qty} ready</span>)}
         {!held.length && !waiting.length && <span className="muted">Nothing held</span>}
       </div>
-      <div className="meter" role="progressbar" aria-label="Progress" aria-valuenow={Math.round(frac * 100)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${Math.round(frac * 100)}%` }} /></div>
+      <div className="meter" role="progressbar" aria-label="Progress" aria-valuenow={Math.round(frac * 100)} aria-valuemin={0} aria-valuemax={100}><span style={{ '--fill': `${Math.round(frac * 100)}%` } as CSSProperties} /></div>
     </>
   )
 }
@@ -235,33 +235,33 @@ function WorkplacePanel({ id, kind }: { id: string; kind: string }) {
     <div className="manage">
       <Title>{info.name}</Title>
       <WorkplaceDetails id={id} kind={kind} />
-      <div className="muted" style={{ marginTop: 6 }}>{info.roleName}s · {info.staff.length} of {info.limit} (up to {info.slots})</div>
+      <div className="muted">{info.roleName}s · {info.staff.length} of {info.limit} (up to {info.slots})</div>
       {info.staff.map((r) => (
-        <div key={r.id} className="row-line">
+        <div key={r.id} className="list-row">
           <StaffBadge name={r.name} character={r.character} small />
           <span className="grow">{r.name} <span className="muted">· {r.status}</span></span>
-          <button type="button" title={r.pinned ? 'Pinned: stays here every morning' : 'Pin: keep them here'} onClick={() => session.send({ type: 'setPinned', residentId: r.id, pinned: !r.pinned })}>
+          <button type="button" data-size="sm" title={r.pinned ? 'Pinned: stays here every morning' : 'Pin: keep them here'} onClick={() => session.send({ type: 'setPinned', residentId: r.id, pinned: !r.pinned })}>
             {r.pinned ? '📌' : 'Pin'}
           </button>
-          <button type="button" onClick={() => session.send({ type: 'removeWorker', residentId: r.id })}>Remove</button>
+          <button type="button" data-size="sm" data-role="danger" onClick={() => session.send({ type: 'removeWorker', residentId: r.id })}>Remove</button>
         </div>
       ))}
       {info.openVacancies > 0 && <div className="muted">{info.openVacancies} open vacanc{info.openVacancies === 1 ? 'y' : 'ies'}</div>}
       {!full && jobless.length > 0 && (
-        <div className="row-line">
+        <div className="list-row">
           <span className="grow">Assign:</span>
           {jobless.map((r) => (
-            <button key={r.id} type="button" onClick={() => session.send({ type: 'assignWorker', residentId: r.id, workplaceId: id })}>{r.name}</button>
+            <button key={r.id} type="button" data-size="sm" data-role="go" onClick={() => session.send({ type: 'assignWorker', residentId: r.id, workplaceId: id })}>{r.name}</button>
           ))}
         </div>
       )}
-      <div className="row-line">
+      <div className="list-row">
         <span className="grow">Staff limit</span>
-        <button type="button" disabled={info.limit <= 0} onClick={() => session.send({ type: 'setStaffLimit', workplaceId: id, limit: info.limit - 1 })}>−</button>
+        <button type="button" data-size="sm" disabled={info.limit <= 0} onClick={() => session.send({ type: 'setStaffLimit', workplaceId: id, limit: info.limit - 1 })}>−</button>
         <strong>{info.limit}</strong>
-        <button type="button" disabled={info.limit >= info.slots} onClick={() => session.send({ type: 'setStaffLimit', workplaceId: id, limit: info.limit + 1 })}>+</button>
+        <button type="button" data-size="sm" disabled={info.limit >= info.slots} onClick={() => session.send({ type: 'setStaffLimit', workplaceId: id, limit: info.limit + 1 })}>+</button>
       </div>
-      <div className="row-line">
+      <div className="list-row">
         <span className="grow">Today: {info.today} {info.figure}</span>
         <span className="muted">Yesterday: {info.yesterday}</span>
       </div>
@@ -286,13 +286,13 @@ function CarpentryPanel({ id }: { id: string }) {
       ) : (
         <div className="actions">
           {(Object.entries(TUNING.recipes) as ['bench' | 'birdhouse' | 'fence', { planks: number }][]).map(([item, r]) => (
-            <button key={item} type="button" disabled={planks < r.planks} onClick={() => session.send({ type: 'craft', benchId: id, item })}>
+            <button key={item} type="button" data-size="sm" disabled={planks < r.planks} onClick={() => session.send({ type: 'craft', benchId: id, item })}>
               {itemIcon(item)} {ITEMS[item].name} · {r.planks} {itemIcon('plank')}
             </button>
           ))}
         </div>
       )}
-      <div style={{ fontSize: 12, marginTop: 4 }}>You have {planks} planks</div>
+      <div className="note">You have {planks} planks</div>
     </>
   )
 }
@@ -309,12 +309,12 @@ function BoardPanel({ id }: { id: string }) {
       {b.requests.map((r) => {
         const have = countItem(pack, r.item)
         return (
-          <div key={r.id} className="goal">
-            <span>
+          <div key={r.id} className="list-row">
+            <span className="grow">
               {itemIcon(r.item)} {r.qty} × {ITEMS[r.item].name.toLowerCase()}
             </span>
-            <span className="progress">🪙 {r.reward}</span>
-            <button type="button" disabled={have < r.qty} onClick={() => session.send({ type: 'fulfilRequest', boardId: id, requestId: r.id })}>
+            <span className="chip" data-role="reward">🪙 {r.reward}</span>
+            <button type="button" data-size="sm" data-role="go" disabled={have < r.qty} onClick={() => session.send({ type: 'fulfilRequest', boardId: id, requestId: r.id })}>
               Give
             </button>
           </div>
@@ -337,17 +337,17 @@ function ResidentPanel({ id }: { id: string }) {
   return (
     <>
       <Title>{r.name}</Title>
-      <div className="row-line" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+      <div className="who">
         <StaffBadge name={r.name} character={r.character} small />
-        <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{QUIRK_TEXT[r.quirk]}</span>
+        <span className="muted">{QUIRK_TEXT[r.quirk]}</span>
       </div>
-      <div style={{ margin: '4px 0' }}>
+      <div>
         {work ? `${work.role} at the ${work.name.toLowerCase()}` : 'Looking for work'}{r.pinned ? ' · 📌' : ''} · {residentStatus(r)}
       </div>
       {r.workplaceId && (
         <div className="actions">
-          <button type="button" onClick={() => session.send({ type: 'setPinned', residentId: id, pinned: !r.pinned })}>{r.pinned ? 'Unpin' : 'Pin here'}</button>
-          <button type="button" onClick={() => session.send({ type: 'removeWorker', residentId: id })}>Stop working</button>
+          <button type="button" data-size="sm" onClick={() => session.send({ type: 'setPinned', residentId: id, pinned: !r.pinned })}>{r.pinned ? 'Unpin' : 'Pin here'}</button>
+          <button type="button" data-size="sm" data-role="danger" onClick={() => session.send({ type: 'removeWorker', residentId: id })}>Stop working</button>
         </div>
       )}
     </>

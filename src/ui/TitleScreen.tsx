@@ -7,11 +7,11 @@ export function TitleScreen({ onNew, onCredits, children }: { onNew: () => void;
         <h1 className="logo">Cozy Town</h1>
         <p className="tagline">Chop, build, and teach your town to run itself.</p>
         <div className="col">
-          <button type="button" className="primary" onClick={onNew}>
+          <button type="button" data-role="go" data-size="lg" onClick={onNew}>
             New town
           </button>
           {children}
-          <button type="button" className="ghost" onClick={onCredits}>
+          <button type="button" data-role="ghost" onClick={onCredits}>
             Credits
           </button>
         </div>

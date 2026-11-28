@@ -12,6 +12,7 @@ import { BUILDINGS } from '../sim/buildings'
 import { deliveryProblem } from '../sim/features/deliveries'
 import { workplaces } from '../sim/features/workplaces'
 import { itemIcon } from './icons'
+import { Panel, useClosedAfterExit } from './kit/Panel'
 import './build.css'
 
 function nameOf(s: GameState, id: string | null): string {
@@ -45,56 +46,66 @@ export function JobsBoard() {
   const data = useSimSelector(boardData, jsonEqual)
   const anywhere = useSimSelector((s) => hasAbility(s, 'manageAnywhere'))
   const tracked = useUi((u) => u.tracked)
+  const showTab = useClosedAfterExit(open)
   const pulse = useSimSelector((s) => (tracked ? goalTarget(s, tracked, session.playerId)?.kind === 'jobs' : false))
   if (mode !== 'play') return null
-  if (!open) {
-    return (
-      <button type="button" className={`jobs-tab${pulse ? ' tracked' : ''}`} onClick={() => { session.setUi({ jobsOpen: true }); tipAction(session, 'jobsOpened') }} title="Town jobs board (J)">
-        🧑‍🌾 Jobs
-      </button>
-    )
-  }
   return (
-    <aside className="side-panel jobs" aria-label="Town jobs board">
-      <h3>
-        🧑‍🌾 Town jobs
-        <button type="button" className="ghost" aria-label="Close jobs board" onClick={() => session.setUi({ jobsOpen: false })} style={{ padding: '0 8px' }}>
-          –
+    <>
+      {showTab && (
+        <button type="button" className={`jobs-tab${pulse ? ' tracked' : ''}`} data-sfx="open" onClick={() => { session.setUi({ jobsOpen: true }); tipAction(session, 'jobsOpened') }} title="Town jobs board (J)">
+          🧑‍🌾 Jobs
         </button>
-      </h3>
-      <h4>Workplaces</h4>
-      {data.places.length === 0 && <div className="muted">Build a forester's hut, sawmill, stall or courier post to hire residents.</div>}
-      {data.places.map((w) => (
-        <div key={w.id} className="job">
-          <span className="grow">
-            {anywhere ? (
-              <button type="button" className="ghost job-name" title="Open its Manage panel from anywhere" onClick={() => openManage(session, w.id, { anywhere: true })}>
-                <strong>{w.name}</strong>
-              </button>
-            ) : (
-              <strong>{w.name}</strong>
-            )}{' '}
-            · {w.staff.length ? w.staff.map((r) => r.name + (r.pinned ? ' 📌' : '')).join(', ') : <span className="muted">nobody</span>}
-            {w.openVacancies > 0 && <span className="muted"> · {w.openVacancies} open</span>}
-          </span>
-          {w.openVacancies > 0 && (
-            <button type="button" title="Close one vacancy (lowers the staff limit)" onClick={() => session.send({ type: 'setStaffLimit', workplaceId: w.id, limit: w.limit - 1 })}>
-              Close
-            </button>
-          )}
+      )}
+      <Panel
+        open={open}
+        as="aside"
+        className="side-panel jobs"
+        aria-label="Town jobs board"
+        title="🧑‍🌾 Town jobs"
+        actions={
+          <button type="button" data-role="ghost" data-size="sm" data-sfx="close" aria-label="Close jobs board" onClick={() => session.setUi({ jobsOpen: false })}>
+            –
+          </button>
+        }
+      >
+        <h4>Workplaces</h4>
+        {data.places.length === 0 && <div className="muted">Build a forester's hut, sawmill, stall or courier post to hire residents.</div>}
+        <div className="list-group">
+          {data.places.map((w) => (
+            <div key={w.id} className="list-row job">
+              <span className="grow">
+                {anywhere ? (
+                  <button type="button" data-role="ghost" data-size="sm" className="job-name" title="Open its Manage panel from anywhere" onClick={() => openManage(session, w.id, { anywhere: true })}>
+                    <strong>{w.name}</strong>
+                  </button>
+                ) : (
+                  <strong>{w.name}</strong>
+                )}{' '}
+                · {w.staff.length ? w.staff.map((r) => r.name + (r.pinned ? ' 📌' : '')).join(', ') : <span className="muted">nobody</span>}
+                {w.openVacancies > 0 && <span className="muted"> · {w.openVacancies} open</span>}
+              </span>
+              {w.openVacancies > 0 && (
+                <button type="button" data-size="sm" title="Close one vacancy (lowers the staff limit)" onClick={() => session.send({ type: 'setStaffLimit', workplaceId: w.id, limit: w.limit - 1 })}>
+                  Close
+                </button>
+              )}
+            </div>
+          ))}
         </div>
-      ))}
-      <h4>Deliveries (oldest first)</h4>
-      {data.deliveries.length === 0 && <div className="muted">Nothing to carry right now.</div>}
-      {data.deliveries.map((d) => (
-        <div key={d.id} className="job">
-          <span className="grow">
-            {itemIcon(d.item)} {d.qty} {ITEMS[d.item].name.toLowerCase()} · {d.from} → {d.to}
-            <div className={d.blocked ? 'problem' : 'muted'}>{d.state}</div>
-          </span>
-          <button type="button" onClick={() => session.send({ type: 'cancelDelivery', deliveryId: d.id })}>Cancel</button>
+        <h4>Deliveries (oldest first)</h4>
+        {data.deliveries.length === 0 && <div className="muted">Nothing to carry right now.</div>}
+        <div className="list-group">
+          {data.deliveries.map((d) => (
+            <div key={d.id} className="list-row job">
+              <span className="grow">
+                {itemIcon(d.item)} {d.qty} {ITEMS[d.item].name.toLowerCase()} · {d.from} → {d.to}
+                <div className={d.blocked ? 'problem' : 'muted'}>{d.state}</div>
+              </span>
+              <button type="button" data-size="sm" onClick={() => session.send({ type: 'cancelDelivery', deliveryId: d.id })}>Cancel</button>
+            </div>
+          ))}
         </div>
-      ))}
-    </aside>
+      </Panel>
+    </>
   )
 }

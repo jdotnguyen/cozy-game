@@ -66,7 +66,7 @@ function BlueprintNode({ b }: { b: BpInfo }) {
               ))}
             </div>
             <div className="actions">
-              <button type="button" onClick={() => session.send({ type: 'cancelBlueprint', id: b.id })}>
+              <button type="button" data-size="sm" data-role="danger" onClick={() => session.send({ type: 'cancelBlueprint', id: b.id })}>
                 Cancel
               </button>
             </div>
