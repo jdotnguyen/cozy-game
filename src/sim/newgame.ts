@@ -3,8 +3,10 @@ import { BUILDINGS } from './buildings'
 import { emptySlots } from './inventory'
 import { createRng, hashString } from './rng'
 import { TUNING } from './tuning'
-import type { BuildingType, GameState, Player, PlayerId, TownRules, WorldSettings } from './types'
+import { BARS, type Bar, type BuildingType, type GameState, type Player, type PlayerId, type ProgressState, type TownRules, type WorldSettings } from './types'
 import { generateWorld } from './worldgen'
+import { syncProgressQuietly } from './features/progression'
+import { placeStarterTown } from './starterTown'
 
 export const LOCAL_PLAYER: PlayerId = 'p1'
 
@@ -16,7 +18,7 @@ export function defaultRules(): TownRules {
 
 export function defaultSettings(seed: string): WorldSettings {
   return {
-    seed, size: 'medium', everythingUnlocked: false, notebookHidden: false, playerCharacter: 'characterFemaleA', townName: 'Cozy Town',
+    seed, size: 'medium', everythingUnlocked: false, starterTown: false, notebookHidden: false, playerCharacter: 'characterFemaleA', townName: 'Cozy Town',
     rules: defaultRules(),
   }
 }
@@ -32,7 +34,7 @@ export function newGame(settings: WorldSettings): GameState {
   const n = MAP_SIZES[settings.size]
   const cols = Math.ceil(n / TUNING.areaSize)
   const s: GameState = {
-    formatVersion: 2,
+    formatVersion: 3,
     tick: 0,
     settings: { ...settings, rules: { ...defaultRules(), ...settings.rules } },
     rng: createRng(hashString(settings.seed)),
@@ -48,7 +50,7 @@ export function newGame(settings: WorldSettings): GameState {
     players: {},
     entities: {},
     coins: 0,
-    charm: 0,
+    progress: emptyProgress(),
     vacancies: [],
     deliveries: [],
     nextJobId: 1,
@@ -64,6 +66,10 @@ export function newGame(settings: WorldSettings): GameState {
   generateWorld(s)
   claimStartingLand(s)
   s.players[LOCAL_PLAYER] = createPlayer(LOCAL_PLAYER, settings.playerCharacter, s.map.spawnX + 0.5, s.map.spawnZ + 0.5)
+  // The starter town goes in once the mayor stands at spawn (its residents avoid the mayor's look).
+  if (s.settings.starterTown) placeStarterTown(s)
+  // The town's bars start at what it already has, with nothing to celebrate (design.md, Decision 11).
+  syncProgressQuietly(s)
   return s
 }
 
@@ -86,4 +92,10 @@ export function claimStartingLand(s: GameState): void {
     }
   }
   for (let dz = 0; dz < k; dz++) for (let dx = 0; dx < k; dx++) s.land.owned[(best.az + dz) * cols + best.ax + dx] = true
+}
+
+/** A fresh progress record: every bar at zero, level 1, no stars. */
+export function emptyProgress(): ProgressState {
+  const zero = () => Object.fromEntries(BARS.map((b) => [b, 0])) as Record<Bar, number>
+  return { best: zero(), bonus: zero(), rewarded: zero(), level: 1, stars: 0 }
 }

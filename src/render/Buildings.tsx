@@ -1,7 +1,8 @@
 import { useFrame } from '@react-three/fiber'
 import { memo, useEffect, useRef } from 'react'
 import * as THREE from 'three'
-import { COTTAGE_MODELS, type CompositeId } from '../assets/manifest'
+import { COTTAGE_MODELS, type CompositeId, type ModelRef } from '../assets/manifest'
+import { decorDef } from '../sim/decor'
 import { PALETTE } from '../assets/palette'
 import { jsonEqual, useSession, useSimSelector } from '../game/hooks'
 import type { BuildingType, GameState } from '../sim'
@@ -11,7 +12,8 @@ import { BUILDINGS } from '../sim/buildings'
 import { openManage } from '../game/manage'
 import { Composite, Model } from './models'
 
-export const BUILDING_VISUAL: Record<BuildingType, CompositeId | 'cottage' | 'townhouse'> = {
+/** 'decor': each piece draws its own model from DECOR (design.md, Decision 4). */
+export const BUILDING_VISUAL: Record<BuildingType, CompositeId | 'cottage' | 'townhouse' | 'decor'> = {
   sawmill: 'sawmill',
   marketStall: 'marketStall',
   carpentryBench: 'carpentryBench',
@@ -27,12 +29,13 @@ export const BUILDING_VISUAL: Record<BuildingType, CompositeId | 'cottage' | 'to
   courierPost: 'courierPost',
   townhouse: 'townhouse',
   townSquare: 'townSquare',
+  decor: 'decor',
 }
 
 /** Our rotation is quarter turns clockwise seen from above; three.js yaw is counter-clockwise. */
 export const rotToYaw = (rot: number) => (-rot * Math.PI) / 2
 
-export function BuildingVisual({ type, variant, lightOn = true }: { type: BuildingType; variant: number; lightOn?: boolean }) {
+export function BuildingVisual({ type, variant, lightOn = true, decor }: { type: BuildingType; variant: number; lightOn?: boolean; decor?: string }) {
   const v = BUILDING_VISUAL[type]
   if (v === 'cottage') {
     return (
@@ -51,6 +54,11 @@ export function BuildingVisual({ type, variant, lightOn = true }: { type: Buildi
       </>
     )
   }
+  // Decoration pieces draw their own catalog model (design.md, Decision 4).
+  if (v === 'decor') {
+    const piece = decor ? decorDef(decor) : undefined
+    return piece ? <Model id={piece.model as ModelRef} /> : null
+  }
   if (v === 'townSquare') {
     return (
       <>
@@ -68,6 +76,7 @@ export function BuildingVisual({ type, variant, lightOn = true }: { type: Buildi
 interface BuildingInfo {
   id: string
   type: BuildingType
+  decor?: string
   x: number
   z: number
   rot: number
@@ -99,7 +108,7 @@ const BuildingNode = memo(function BuildingNode({ b }: { b: BuildingInfo & { w: 
         openManage(session, b.id)
       }}
     >
-      <BuildingVisual type={b.type} variant={b.variant} />
+      <BuildingVisual type={b.type} variant={b.variant} decor={b.decor} />
     </group>
   )
 })
@@ -107,7 +116,7 @@ const BuildingNode = memo(function BuildingNode({ b }: { b: BuildingInfo & { w: 
 function selectBuildings(s: GameState) {
   const out: (BuildingInfo & { w: number; d: number })[] = []
   for (const e of Object.values(s.entities)) {
-    if (e.kind === 'building') out.push({ id: e.id, type: e.type, x: e.x, z: e.z, rot: e.rot, variant: e.variant, w: e.w, d: e.d })
+    if (e.kind === 'building') out.push({ id: e.id, type: e.type, decor: e.decor, x: e.x, z: e.z, rot: e.rot, variant: e.variant, w: e.w, d: e.d })
   }
   return out
 }

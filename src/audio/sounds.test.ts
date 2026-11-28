@@ -45,6 +45,14 @@ describe('audio mapping', () => {
     expect(cuesFor([{ type: 'sawmillLoaded', logs: 5, x: 0, z: 0 }], 'p1', 0, 0).map((c) => c.sfx)).toEqual(['saw'])
   })
 
+  it('celebrations: tier -> fanfare, level-up and star -> their own jingles', () => {
+    const sfx = (e: SimEvent) => cuesFor([e], 'p1', 0, 0).map((c) => c.sfx)
+    expect(sfx({ type: 'tierReached', bar: 'industry', tier: 1, reward: { kind: 'coins', amount: 1 } as never, gift: 0 })).toEqual(['fanfare'])
+    expect(sfx({ type: 'levelUp', level: 2, gift: 0 })).toEqual(['levelUp'])
+    expect(sfx({ type: 'star', n: 1, gift: 0 })).toEqual(['star'])
+    expect(SOUND_FILES.chime.length).toBeGreaterThan(0)
+  })
+
   it('a felled tree has its own heavier thud', () => {
     expect(cuesFor([{ type: 'treeFelled', id: 't', x: 0, z: 0 } as SimEvent], 'p1', 0, 0).map((c) => c.sfx)).toEqual(['fell'])
   })

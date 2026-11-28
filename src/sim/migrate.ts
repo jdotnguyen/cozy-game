@@ -2,10 +2,11 @@
 // on the parsed state: nothing the player built, stored or earned is lost.
 import { BUILDINGS } from './buildings'
 import { emptySlots } from './inventory'
-import { defaultRules } from './newgame'
+import { defaultRules, emptyProgress } from './newgame'
 import { layUpgradeRoad, placeSquareNear } from './square'
 import { priceOf } from './features/economy'
-import type { BuildingEntity, BuildingType, GameState, ItemKind, PileEntity, ResidentEntity } from './types'
+import { syncProgressQuietly } from './features/progression'
+import { Floor, type BuildingEntity, type BuildingType, type GameState, type ItemKind, type PileEntity, type ResidentEntity } from './types'
 import { isOwned } from './world'
 
 /* eslint-disable @typescript-eslint/no-explicit-any -- the input is the old, untyped shape */
@@ -70,7 +71,7 @@ export function migrateV1(raw: any): GameState {
   const square = placeSquareNear(s, (x, z) => isOwned(s, x, z))
   if (square) layUpgradeRoad(s, square)
 
-  s.formatVersion = 2
+  ;(s as any).formatVersion = 2
   return s
 }
 
@@ -78,4 +79,46 @@ function stallSells(b: BuildingEntity): ItemKind[] {
   const items = new Set<ItemKind>(['plank'])
   for (const sl of (b.storage ?? []) as ({ item: ItemKind } | null)[]) if (sl && priceOf(sl.item) !== null) items.add(sl.item)
   return [...items]
+}
+
+/**
+ * Upgrading version 2 towns to version 3 (save-game spec; design.md, Decision 13): charm is dropped
+ * and the town never gains a starter town. Each bar starts at what the town already has; the tiers
+ * that reaches are marked rewarded (their sets and abilities unlock) with no gifts and no events,
+ * and the level matches. Every unclaimed goal stays.
+ */
+export function migrateV2(raw: any): GameState {
+  const s = raw as GameState & { charm?: number }
+  delete s.charm
+  s.settings = { ...s.settings, starterTown: false }
+  s.progress = emptyProgress()
+  s.formatVersion = 3
+  seedProgressStats(s)
+  syncProgressQuietly(s)
+  return s
+}
+
+/**
+ * Version 2 towns counted some activity under older names. Seed the counters the bars and goals
+ * read, so an upgraded town keeps credit for what it already did.
+ */
+function seedProgressStats(s: GameState): void {
+  const st = s.notebook.stats
+  const seed = (key: string, n: number) => {
+    if (n > 0 && st[key] === undefined) st[key] = n
+  }
+  seed('sawn:plank', st.planksMade ?? 0)
+  seed('planted:tree', (st.saplingsPlanted ?? 0) + (st.workerSaplingsPlanted ?? 0))
+  let sales = 0
+  for (const [key, n] of Object.entries(st)) if (key.startsWith('sold:')) sales += (priceOf(key.slice(5) as ItemKind) ?? 0) * n
+  seed('earned:sales', sales)
+  // The paint goals count tiles on the map (net of removals), which for an old town is what it holds now.
+  let paths = 0
+  let beds = 0
+  for (const f of s.map.floor) {
+    if (f === Floor.Path) paths++
+    else if (f === Floor.Flowerbed) beds++
+  }
+  seed('painted:path', paths)
+  seed('painted:flowerbed', beds)
 }

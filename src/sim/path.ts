@@ -3,6 +3,7 @@
 // whole route is quicker (design.md, Decision 8; workers spec).
 import { TUNING } from './tuning'
 import type { GameState } from './types'
+import { hasAbility } from './tiers'
 import { isWalkable, tileIndex, tileSpeed } from './world'
 
 const DIRS: readonly [number, number, number][] = [
@@ -81,7 +82,7 @@ export function findPath(s: GameState, sx: number, sz: number, goals: number[]):
   const gx: number[] = []
   const gz: number[] = []
   for (const g of goalSet) { gx.push(g % w); gz.push(Math.floor(g / w)) }
-  const maxSpeed = TUNING.pathSpeedMultiplier
+  const maxSpeed = hasAbility(s, 'fasterPaths') ? TUNING.pathSpeedMultiplierUpgraded : TUNING.pathSpeedMultiplier
   const h = (x: number, z: number) => {
     let best = Infinity
     for (let i = 0; i < gx.length; i++) {

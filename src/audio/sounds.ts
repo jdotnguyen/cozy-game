@@ -3,7 +3,7 @@
 // public/assets/audio/sfx/<pack>/. A slot with no files falls back to a synthesised placeholder.
 import type { SimEvent } from '../sim'
 
-export type Sfx = 'chop' | 'fell' | 'saw' | 'mine' | 'pickup' | 'drop' | 'place' | 'build' | 'coin' | 'deliver' | 'craft' | 'hired' | 'fanfare' | 'bump' | 'click'
+export type Sfx = 'chop' | 'fell' | 'saw' | 'mine' | 'pickup' | 'drop' | 'place' | 'build' | 'coin' | 'deliver' | 'craft' | 'hired' | 'fanfare' | 'bump' | 'click' | 'chime' | 'levelUp' | 'star'
 
 const series = (pack: string, name: string, from: number, to: number, pad = 3) =>
   Array.from({ length: to - from + 1 }, (_, i) => `${pack}/${name}${String(from + i).padStart(pad, '0')}.ogg`)
@@ -26,10 +26,14 @@ export const SOUND_FILES: Record<Sfx, string[]> = {
   fanfare: ['jingles/jingles_PIZZI00.ogg'],
   bump: ['interface/back_001.ogg', 'interface/back_002.ogg'],
   click: series('interface', 'click_', 1, 3),
+  // Goal chime and the celebration jingles (Kenney jingles pack; levelUp is the longer one).
+  chime: ['interface/glass_002.ogg', 'interface/glass_003.ogg'],
+  levelUp: ['jingles/jingles_PIZZI03.ogg'],
+  star: ['jingles/jingles_HIT04.ogg'],
 }
 
 /** Slots that play at their natural pitch (melodic jingles sound wrong pitch-shifted). */
-export const FIXED_PITCH: ReadonlySet<Sfx> = new Set(['fanfare'])
+export const FIXED_PITCH: ReadonlySet<Sfx> = new Set(['fanfare', 'levelUp', 'star'])
 
 /** Placeholder synth recipes: [frequency Hz, end frequency Hz, duration s, waveform, gain]. */
 export const SYNTH: Record<Sfx, [number, number, number, OscillatorType, number]> = {
@@ -48,6 +52,9 @@ export const SYNTH: Record<Sfx, [number, number, number, OscillatorType, number]
   fanfare: [523, 1047, 0.35, 'triangle', 0.25],
   bump: [180, 140, 0.1, 'sine', 0.2],
   click: [800, 800, 0.03, 'sine', 0.12],
+  chime: [1319, 1760, 0.3, 'sine', 0.18],
+  levelUp: [523, 1319, 0.5, 'triangle', 0.25],
+  star: [880, 1760, 0.4, 'triangle', 0.25],
 }
 
 export interface SoundCue {
@@ -88,6 +95,9 @@ export function cuesFor(events: SimEvent[], localPlayer: string, lx: number, lz:
       case 'crafted': if (e.playerId === localPlayer) out.push({ sfx: 'craft', gain: 1 }); break
       case 'hired': out.push({ sfx: 'hired', gain: 1 }); break
       case 'requestFulfilled': out.push({ sfx: 'fanfare', gain: 1 }); break
+      case 'tierReached': out.push({ sfx: 'fanfare', gain: 1 }); break
+      case 'levelUp': out.push({ sfx: 'levelUp', gain: 1 }); break
+      case 'star': out.push({ sfx: 'star', gain: 1 }); break
       case 'rejected': if (e.playerId === localPlayer) out.push({ sfx: 'bump', gain: 0.7 }); break
       default: break
     }

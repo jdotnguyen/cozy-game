@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { PALETTE } from '../assets/palette'
 import { Terrain, type GameState } from '../sim'
+import { BUILDING_PREVIEW_COLOR, floorPreviewColor } from './previewColors'
 
 const TERRAIN_COLORS: Record<number, string> = {
   [Terrain.Grass]: PALETTE.grass,
@@ -25,7 +26,19 @@ export function MapPreview({ state, size = 288 }: { state: GameState; size?: num
         ctx.fillRect(x * px, z * px, Math.ceil(px), Math.ceil(px))
       }
     }
+    const { floor } = state.map
+    for (let i = 0; i < floor.length; i++) {
+      const color = floorPreviewColor(floor[i] as number)
+      if (!color) continue
+      ctx.fillStyle = color
+      ctx.fillRect((i % w) * px, Math.floor(i / w) * px, Math.ceil(px), Math.ceil(px))
+    }
     for (const e of Object.values(state.entities)) {
+      if (e.kind === 'building') {
+        ctx.fillStyle = BUILDING_PREVIEW_COLOR
+        ctx.fillRect(e.x * px, e.z * px, Math.ceil(e.w * px), Math.ceil(e.d * px))
+        continue
+      }
       if (e.kind === 'tree') ctx.fillStyle = PALETTE.leafDark
       else if (e.kind === 'rock') ctx.fillStyle = PALETTE.stoneDark
       else continue

@@ -1,0 +1,24 @@
+/* Build menu extras, tracking marks and edge arrows (new-game-progression, 6.4/6.5). */
+.build-item.tracked, .jobs-tab.tracked {
+  outline: 3px solid #ffcf5a; outline-offset: 1px; animation: track-pulse 1.4s ease-in-out infinite;
+}
+@keyframes track-pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(255, 207, 90, 0.7); } 50% { box-shadow: 0 0 0 7px rgba(255, 207, 90, 0); } }
+.build-item.poor { opacity: 0.6; }
+.build-item.poor .cost { color: #c0503c; }
+.decor-set { display: flex; flex-direction: column; gap: 4px; padding: 2px 0; }
+.decor-set summary { cursor: pointer; font-weight: 700; font-size: 14px; padding: 4px 6px; }
+.decor-set > .build-item { margin: 2px 0 0 10px; }
+.decor-set.locked { opacity: 0.55; padding: 4px 6px; font-size: 14px; }
+.decor-set.locked .cost { font-size: 12px; color: var(--ink-soft); }
+.edge-arrows { position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+.edge-arrow {
+  position: absolute; width: 28px; height: 28px; margin: -14px 0 0 -14px; pointer-events: none; transform-origin: 50% 50%;
+}
+.edge-arrow::before {
+  content: ''; display: block; width: 28px; height: 28px; background: #ffcf5a; border: 3px solid #7a5a1a; border-radius: 50%;
+  box-sizing: border-box; animation: track-pulse 1.4s ease-in-out infinite;
+}
+.edge-arrow span {
+  position: absolute; left: 5px; top: 5px; width: 18px; height: 18px; font-size: 16px; line-height: 18px; text-align: center; color: #5a3d0c; font-weight: 900;
+}
+.job-name { padding: 0 6px; }

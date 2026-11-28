@@ -6,21 +6,25 @@ export const secs = (s: number): number => Math.round(s * TICK_HZ)
 
 export type ItemKind = 'log' | 'plank' | 'sawdust' | 'sapling' | 'stone' | 'bench' | 'birdhouse' | 'fence'
 
-export const ITEMS: Record<ItemKind, { name: string; price: number | null; charm?: number }> = {
+export const ITEMS: Record<ItemKind, { name: string; price: number | null }> = {
   log: { name: 'Log', price: 1 },
   plank: { name: 'Plank', price: 3 },
   sawdust: { name: 'Sawdust', price: null },
   sapling: { name: 'Sapling', price: null },
   stone: { name: 'Stone', price: 1 },
-  bench: { name: 'Bench', price: 14, charm: 5 },
-  birdhouse: { name: 'Birdhouse', price: 18, charm: 6 },
-  fence: { name: 'Fence', price: 9, charm: 2 },
+  bench: { name: 'Bench', price: 14 },
+  birdhouse: { name: 'Birdhouse', price: 18 },
+  fence: { name: 'Fence', price: 9 },
 }
 
 export const TUNING = {
   // Player
   playerSpeed: 3.4, // tiles per second on grass
   pathSpeedMultiplier: 1.6, // paths are this much faster (also the pathfinding weight, Decision 8)
+  pathSpeedMultiplierUpgraded: 2.0, // with Comfort tier 2's faster paths (new-game-progression, Decision 9)
+  autoPickupRadius: 0.5, // Industry tier 2: walking this close to a pile picks it up
+  /** How far a player walks from a pile they dropped before walking over it picks it up again. */
+  autoPickupClearRadius: 1.5,
   playerRadius: 0.28,
   interactReach: 1.7, // tiles from player centre
   actionCooldownTicks: secs(0.35),
@@ -93,13 +97,15 @@ export const TUNING = {
   duskAt: 0.75,
 
   // Notebook
-  notebookRewardSmall: 10,
-  notebookRewardMedium: 20,
+  notebookRewardSmall: 8,
+  notebookRewardMedium: 16,
+  // Bar points a goal adds to its bar when claimed (design.md, Decision 6)
+  notebookBoostSmall: 10,
+  notebookBoostMedium: 15,
 
   // Paths and flowerbeds
   pathCost: { stone: 1 } as Partial<Record<ItemKind, number>>,
   flowerbedCost: { plank: 1, sapling: 1 } as Partial<Record<ItemKind, number>>,
-  flowerbedCharm: 3,
 }
 
 export type WorkRole = 'forester' | 'sawyer' | 'keeper' | 'courier'

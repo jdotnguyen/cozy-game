@@ -12,6 +12,8 @@ import './features/deliveries'
 import './features/workplaces'
 import './features/workers'
 import './features/notebook'
+import './features/progression'
+import './features/decorations'
 import './townSettings'
 
 export * from './sim'

@@ -1,5 +1,7 @@
 // Tile-grid helpers shared by commands and systems.
 import { BUILDINGS } from './buildings'
+import { decorDef } from './decor'
+import { hasAbility } from './tiers'
 import { TUNING } from './tuning'
 import { Floor, Terrain, type Entity, type EntityId, type GameState } from './types'
 
@@ -43,6 +45,8 @@ export function blocksWalking(e: Entity | undefined): boolean {
     case 'rock':
       return true
     case 'building':
+      // Flat decoration pieces (flowers, grass) are walked over, like the Town Square.
+      if (e.type === 'decor') return !(e.decor && decorDef(e.decor)?.walkable)
       return BUILDINGS[e.type].solid
     case 'blueprint':
       return true
@@ -64,7 +68,8 @@ export function isFastFloor(f: number | undefined): boolean {
 /** Movement speed multiplier for a tile (paths and the road are faster). */
 export function tileSpeed(s: GameState, x: number, z: number): number {
   if (!inBounds(s, x, z)) return 1
-  return isFastFloor(s.map.floor[tileIndex(s, x, z)]) ? TUNING.pathSpeedMultiplier : 1
+  if (!isFastFloor(s.map.floor[tileIndex(s, x, z)])) return 1
+  return hasAbility(s, 'fasterPaths') ? TUNING.pathSpeedMultiplierUpgraded : TUNING.pathSpeedMultiplier
 }
 
 export function newId(s: GameState): EntityId {

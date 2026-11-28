@@ -2,12 +2,17 @@
 // order with each job's state. Close lowers a staff limit; Cancel drops a delivery. No reordering
 // (workplaces and deliveries specs).
 import { jsonEqual, useSession, useSimSelector, useUi } from '../game/hooks'
+import { openManage } from '../game/manage'
+import { tipAction } from '../game/tips'
+import { goalTarget } from '../game/tracking'
+import { hasAbility } from '../sim/tiers'
 import { workplaceInfo } from '../game/workplaceInfo'
 import { ITEMS, type GameState } from '../sim'
 import { BUILDINGS } from '../sim/buildings'
 import { deliveryProblem } from '../sim/features/deliveries'
 import { workplaces } from '../sim/features/workplaces'
 import { itemIcon } from './icons'
+import './build.css'
 
 function nameOf(s: GameState, id: string | null): string {
   if (!id) return 'storage'
@@ -38,10 +43,13 @@ export function JobsBoard() {
   const open = useUi((u) => u.jobsOpen)
   const mode = useUi((u) => u.mode.kind)
   const data = useSimSelector(boardData, jsonEqual)
+  const anywhere = useSimSelector((s) => hasAbility(s, 'manageAnywhere'))
+  const tracked = useUi((u) => u.tracked)
+  const pulse = useSimSelector((s) => (tracked ? goalTarget(s, tracked, session.playerId)?.kind === 'jobs' : false))
   if (mode !== 'play') return null
   if (!open) {
     return (
-      <button type="button" className="jobs-tab" onClick={() => session.setUi({ jobsOpen: true })} title="Town jobs board (J)">
+      <button type="button" className={`jobs-tab${pulse ? ' tracked' : ''}`} onClick={() => { session.setUi({ jobsOpen: true }); tipAction(session, 'jobsOpened') }} title="Town jobs board (J)">
         🧑‍🌾 Jobs
       </button>
     )
@@ -59,7 +67,14 @@ export function JobsBoard() {
       {data.places.map((w) => (
         <div key={w.id} className="job">
           <span className="grow">
-            <strong>{w.name}</strong> · {w.staff.length ? w.staff.map((r) => r.name + (r.pinned ? ' 📌' : '')).join(', ') : <span className="muted">nobody</span>}
+            {anywhere ? (
+              <button type="button" className="ghost job-name" title="Open its Manage panel from anywhere" onClick={() => openManage(session, w.id, { anywhere: true })}>
+                <strong>{w.name}</strong>
+              </button>
+            ) : (
+              <strong>{w.name}</strong>
+            )}{' '}
+            · {w.staff.length ? w.staff.map((r) => r.name + (r.pinned ? ' 📌' : '')).join(', ') : <span className="muted">nobody</span>}
             {w.openVacancies > 0 && <span className="muted"> · {w.openVacancies} open</span>}
           </span>
           {w.openVacancies > 0 && (

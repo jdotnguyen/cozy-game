@@ -1,6 +1,7 @@
 import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
-import { useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import type * as THREE from 'three'
 import type { ModelId } from '../assets/manifest'
 import { jsonEqual, useSession, useSimSelector } from '../game/hooks'
 import type { ResidentEntity } from '../sim'
@@ -43,9 +44,27 @@ function ResidentBubble({ id }: { id: string }) {
   )
 }
 
+/** Render-only: residents cheer (hop) until this time, set on a level-up. Nothing in the sim. */
+let cheerUntil = 0
+const CHEER_MS = 3000
+
+/** Height of the hop at `now`: a few bounces that fade out, with a small per-resident phase. */
+function hopHeight(now: number, until: number, phase: number): number {
+  const left = until - now
+  if (left <= 0) return 0
+  const fade = Math.min(1, left / 500)
+  return Math.abs(Math.sin(now * 0.009 + phase)) * 0.28 * fade
+}
+
 function Resident({ id, model, onHead }: { id: string; model: ModelId; onHead: boolean }) {
   const session = useSession()
+  const hop = useRef<THREE.Group>(null)
+  const phase = useMemo(() => [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 7, [id])
+  useFrame(() => {
+    if (hop.current) hop.current.position.y = hopHeight(performance.now(), cheerUntil, phase)
+  })
   return (
+    <group ref={hop}>
     <AnimatedCharacter
       model={model}
       onHead={onHead}
@@ -64,10 +83,19 @@ function Resident({ id, model, onHead }: { id: string; model: ModelId; onHead: b
     >
       <ResidentBubble id={id} />
     </AnimatedCharacter>
+    </group>
   )
 }
 
 export function Residents() {
+  const session = useSession()
+  useEffect(
+    () =>
+      session.onEvents((events) => {
+        if (events.some((e) => e.type === 'levelUp')) cheerUntil = performance.now() + CHEER_MS
+      }),
+    [session],
+  )
   const list = useSimSelector(
     (s) => Object.values(s.entities).flatMap((e) => (e.kind === 'resident' ? [{ id: e.id, model: e.character, onHead: e.quirk === 'headCarrier' }] : [])),
     jsonEqual,

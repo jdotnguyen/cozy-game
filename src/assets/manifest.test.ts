@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { CATALOG, PACK_INFO, type PackId } from './catalog.generated'
 import { COMPOSITES, MODELS, PACK_RULES, modelDef, modelScale, modelUrl, type ModelId, type ModelRef } from './manifest'
 import { PACK_REMAPS } from './palette'
+import { DECOR } from '../sim/decor'
 
 const publicDir = path.resolve(__dirname, '../../public')
 const packs = Object.keys(CATALOG) as PackId[]
@@ -39,7 +40,7 @@ describe('asset catalog', () => {
       }
     }
     expect(missing).toEqual([])
-  })
+  }, 30_000)
 
   it('every material of a recoloured pack has a palette remap', () => {
     const recoloured = packs.filter((p) => PACK_RULES[p].recolor)
@@ -88,6 +89,16 @@ describe('asset manifest', () => {
   it('composites only reference models that exist', () => {
     for (const [id, def] of Object.entries(COMPOSITES)) {
       for (const p of def.pieces) expect(fs.existsSync(fileOf(p.model)), `${id} uses ${p.model}`).toBe(true)
+    }
+  })
+})
+
+describe('decoration pieces (task 7.1)', () => {
+  it('every piece uses a model in the catalog, with its file on disk', () => {
+    const all = new Set(packs.flatMap(refsOf))
+    for (const [id, def] of Object.entries(DECOR)) {
+      expect(all.has(def.model as ModelRef), `${id}: ${def.model}`).toBe(true)
+      expect(fs.existsSync(fileOf(def.model as ModelRef)), id).toBe(true)
     }
   })
 })

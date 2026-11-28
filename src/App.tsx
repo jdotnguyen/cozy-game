@@ -17,7 +17,7 @@ const AssetBrowser = import.meta.env.DEV ? lazy(() => import('./dev/AssetBrowser
 type Screen =
   | { id: 'title'; error?: string }
   | { id: 'setup' }
-  | { id: 'game'; townId: string; state: GameState }
+  | { id: 'game'; townId: string; state: GameState; fresh?: boolean }
   | { id: 'credits' }
 
 /** Autosave every 60 seconds of simulation time and whenever the page is hidden (save-game spec). */
@@ -75,12 +75,14 @@ export function App() {
         </TitleScreen>
       )
     case 'setup':
-      return <SetupScreen onBack={() => setScreen({ id: 'title' })} onStart={(settings) => setScreen({ id: 'game', townId: newTownId(), state: newGame(settings) })} />
+      return <SetupScreen onBack={() => setScreen({ id: 'title' })} onStart={(settings) => setScreen({ id: 'game', townId: newTownId(), state: newGame(settings), fresh: true })} />
     case 'game':
       return (
         <GameView
           key={screen.townId}
           initial={screen.state}
+          townId={screen.townId}
+          fresh={screen.fresh}
           onSession={wireAutosave}
           onExport={(state) => downloadSave(state)}
           onQuit={async (state) => {

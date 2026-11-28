@@ -75,11 +75,13 @@ function arrivalPoint(s: GameState, n: number, goals: number[]): { x: number; z:
   return { x, z, path: [] }
 }
 
-export function spawnResident(s: GameState, home: BuildingEntity, ctx: SimContext): ResidentEntity {
+/** `at: 'home'`: already living there, standing at the door (starter town), with no walk in. */
+export function spawnResident(s: GameState, home: BuildingEntity, ctx: SimContext, opts: { at?: 'road' | 'home' } = {}): ResidentEntity {
   const n = s.residentsArrived++
   const name = RESIDENT_NAMES[n % RESIDENT_NAMES.length] as string
   const goals = approachTiles(s, home.x, home.z, home.w, home.d)
-  const start = arrivalPoint(s, n, goals)
+  const door = goals.length ? tileXZ(s, goals[0] as number) : [s.map.spawnX, s.map.spawnZ]
+  const start = opts.at === 'home' ? { x: door[0] as number, z: door[1] as number, path: [] as number[] } : arrivalPoint(s, n, goals)
   // Townsfolk never wear the same look as a mayor.
   const mayorLooks = new Set(Object.values(s.players).map((p) => p.character))
   const looks = TOWNSFOLK_MODELS.filter((m) => !mayorLooks.has(m))

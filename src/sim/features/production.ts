@@ -68,6 +68,7 @@ system(50, (s) => {
       e.sawdust += TUNING.sawdustPerLog
       e.today += TUNING.planksPerLog
       stat(s, 'planksMade', TUNING.planksPerLog)
+      stat(s, 'sawn:plank', TUNING.planksPerLog)
     }
   }
 })

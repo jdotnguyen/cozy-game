@@ -3,13 +3,20 @@ import { Canvas } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import { SessionContext } from '../game/hooks'
 import { useKeyboard, type KeyHandlers } from '../game/input'
-import { rotateTool, setMode, toggleBuild } from '../game/modes'
+import { copyBuilding, rotateTool, setMode, toggleBuild } from '../game/modes'
 import { createSession } from '../game/session'
 import type { GameState } from '../sim'
 import { GameScene } from '../render/GameScene'
 import { BuildHint, BuildMenu } from './BuildMenu'
-import { BackpackBar, NotebookPanel, Notices, PauseMenu, TopBar } from './Hud'
+import { BackpackBar, BuildButton, NotebookPanel, Notices, PauseMenu, TopBar } from './Hud'
 import { JobsBoard } from './JobsBoard'
+import { Celebrations } from './Celebrations'
+import { TipCards } from './TipCard'
+import { TownPanel } from './TownPanel'
+import { EdgeArrows } from './EdgeArrows'
+import { attachTips, tipAction } from '../game/tips'
+import { attachTracking } from '../game/tracking'
+import type { Bar } from '../sim/types'
 import { openManage } from '../game/manage'
 import { audioStats } from '../audio/engine'
 import { makeBuilding } from '../sim/construct'
@@ -18,18 +25,29 @@ import { useGameAudio } from '../audio/useGameAudio'
 
 export interface GameViewProps {
   initial: GameState
+  /** The save id, used to welcome each new town once. */
+  townId?: string
+  /** A town just created (not loaded from the list): it may get the welcome card. */
+  fresh?: boolean
   onQuit: (state: GameState) => void
   onExport?: (state: GameState) => void
   /** Called with the live session so the app can wire autosave. */
   onSession?: (session: ReturnType<typeof createSession>) => void | (() => void)
 }
 
-export function GameView({ initial, onQuit, onExport, onSession }: GameViewProps) {
+export function GameView({ initial, townId, fresh, onQuit, onExport, onSession }: GameViewProps) {
   const session = useMemo(() => createSession(initial), [initial])
   useEffect(() => {
     // Exposed for debugging and automated browser checks.
     ;(window as unknown as { cozy?: unknown }).cozy = session
-    return onSession?.(session) ?? undefined
+    const offTips = attachTips(session)
+    const offTracking = attachTracking(session)
+    const offSession = onSession?.(session)
+    return () => {
+      offTips()
+      offTracking()
+      offSession?.()
+    }
   }, [session, onSession])
   const keys = useMemo<KeyHandlers>(
     () => ({
@@ -47,29 +65,48 @@ export function GameView({ initial, onQuit, onExport, onSession }: GameViewProps
         session.send({ type: 'setNotebookHidden', hidden: !next })
       },
       onManage: () => openManage(session),
-      onJobs: () => session.setUi({ jobsOpen: !session.ui.jobsOpen }),
+      onJobs: () => {
+        const open = !session.ui.jobsOpen
+        session.setUi({ jobsOpen: open })
+        if (open) tipAction(session, 'jobsOpened')
+      },
+      onTown: () => session.setUi({ townOpen: !session.ui.townOpen }),
+      onTravel: () => session.send({ type: 'travelToSquare' }),
+      onCopy: () => { copyBuilding(session) },
     }),
     [session],
   )
   useKeyboard(session, keys)
   useGameAudio(session)
   useEffect(() => {
-    // Development only: helpers for automated browser checks (place buildings, add items).
-    if (import.meta.env.DEV) Object.assign(window, { cozyAudio: audioStats, cozyDev: { makeBuilding, addItem } })
-  }, [])
+    // Development only: helpers for automated browser checks (place buildings, add items, raise a bar).
+    if (import.meta.env.DEV) {
+      const raiseBar = (bar: Bar, points: number) => {
+        session.state().progress.bonus[bar] += points // the next once-a-second recompute celebrates
+      }
+      Object.assign(window, { cozyAudio: audioStats, cozyDev: { makeBuilding, addItem, raiseBar } })
+    }
+  }, [session])
   return (
     <SessionContext.Provider value={session}>
       <div className="game" onContextMenu={(e) => e.preventDefault()}>
         <Canvas shadows={{ type: THREE.PCFShadowMap }} dpr={[1, 2]} gl={{ antialias: true }}>
           <GameScene />
         </Canvas>
+        <EdgeArrows />
         <div className="hud">
           <TopBar />
           <BuildMenu />
           <BuildHint />
           <JobsBoard />
-          <NotebookPanel />
+          <div className="right-stack">
+            <NotebookPanel />
+            <TownPanel />
+          </div>
           <BackpackBar />
+          <BuildButton />
+          <TipCards townId={townId} fresh={fresh} />
+          <Celebrations />
           <Notices />
           <PauseMenu onExport={() => onExport?.(session.state())} onQuit={() => onQuit(session.state())} />
         </div>

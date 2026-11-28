@@ -193,3 +193,46 @@ input[type='text'], input:not([type]) {
 .settings .setting button { padding: 2px 8px; font-size: 12px; }
 .advanced { margin-top: 10px; font-size: 14px; }
 .advanced summary { cursor: pointer; font-weight: 700; }
+
+/* Town progression: level badge, Town panel, build button, tips and celebrations. */
+.level-badge { display: flex; flex-direction: column; gap: 2px; padding: 2px 12px; border-radius: 14px; font-size: 13px; align-items: stretch; text-align: center; }
+.meter { display: block; height: 6px; border-radius: 3px; background: var(--paper-2); border: 1px solid var(--line); overflow: hidden; }
+.meter > span { display: block; height: 100%; background: var(--accent); }
+.level-badge .meter { height: 5px; }
+.right-stack { position: absolute; right: 12px; top: 64px; width: 260px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; max-height: calc(100vh - 150px); overflow: auto; pointer-events: none; }
+.right-stack > * { pointer-events: auto; }
+.right-stack .side-panel, .right-stack .notebook-tab { position: static; width: 100%; box-sizing: border-box; max-height: 42vh; }
+.right-stack .notebook-tab { width: auto; }
+.side-panel .tabs { display: flex; gap: 6px; margin-bottom: 6px; }
+.side-panel .tabs button { padding: 2px 10px; font-size: 12px; }
+.side-panel .tabs button.on { background: var(--accent); color: white; }
+.muted { color: var(--ink-soft); font-size: 12px; }
+.goal-text { background: none; border: none; box-shadow: none; padding: 0; text-align: left; font: inherit; color: inherit; cursor: pointer; flex: 1; }
+.goal-text:hover { text-decoration: underline; }
+.goal.tracked { background: #ffe9d6; border-radius: 8px; }
+.guide h4 { margin: 8px 0 4px; font-size: 13px; }
+.guide-tip { padding: 4px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+.bar-row { padding: 5px 0; border-bottom: 1px dashed var(--line); font-size: 13px; }
+.bar-head { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 3px; }
+.side-panel.town .primary { margin-top: 8px; width: 100%; }
+.build-button { position: absolute; bottom: 20px; left: calc(50% + 262px); padding: 8px 14px; }
+.build-button.active { border-color: var(--accent); background: #ffe9d6; }
+.build-button.pulse { animation: pulse 1.2s ease-in-out infinite; }
+@keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(224, 122, 63, 0.6); } 50% { box-shadow: 0 0 0 8px rgba(224, 122, 63, 0); } }
+.tip-card {
+  position: absolute; left: 12px; bottom: 12px; width: 260px; background: var(--paper); border-radius: 16px; box-shadow: var(--shadow);
+  padding: 10px 14px; display: flex; flex-direction: column; gap: 6px; font-size: 14px;
+}
+.tip-card.welcome { border: 2px solid var(--accent); }
+.tip-actions { display: flex; gap: 6px; justify-content: flex-end; }
+.tip-actions button { padding: 2px 10px; font-size: 12px; }
+.celebrate { position: absolute; pointer-events: none; background: var(--paper); border-radius: 18px; box-shadow: var(--shadow); text-align: center; animation: celebrate-in 0.4s ease-out; }
+.celebrate.tier { left: 50%; top: 64px; transform: translateX(-50%); padding: 10px 16px; min-width: 200px; font-size: 14px; animation: celebrate-tier 0.4s ease-out; } /* top centre, clear of the side menus */
+.celebrate.tier .head { font-weight: 800; font-size: 16px; }
+.celebrate.level { left: 50%; top: 28%; transform: translateX(-50%); padding: 18px 36px; animation: celebrate-level 5s ease forwards; }
+.celebrate.level h2 { margin: 4px 0; color: var(--accent); }
+.celebrate.level .big { font-size: 36px; }
+.celebrate .gift { font-weight: 800; color: #3f8f3a; margin-top: 4px; }
+@keyframes celebrate-in { from { opacity: 0; transform: translateY(-8px) scale(0.95); } to { opacity: 1; transform: none; } }
+@keyframes celebrate-tier { from { opacity: 0; transform: translateX(-50%) translateY(-8px) scale(0.95); } to { opacity: 1; transform: translateX(-50%); } }
+@keyframes celebrate-level { 0% { opacity: 0; transform: translateX(-50%) scale(0.85); } 8% { opacity: 1; transform: translateX(-50%) scale(1); } 85% { opacity: 1; } 100% { opacity: 0; } }
