@@ -8,7 +8,7 @@ import { addItem, countItem, spaceFor } from '../inventory'
 import type { SimContext } from '../sim'
 import { system } from '../systems'
 import { crossedTime } from '../time'
-import { TICK_HZ, TUNING } from '../tuning'
+import { TICK_HZ, TUNING, VISITOR_MENU } from '../tuning'
 import type { BuildingEntity, EntityId, GameState, ItemKind, ResidentEntity, WorkRole } from '../types'
 import { tileIndex } from '../world'
 import { doableCount, releaseClaim, townSupply } from './deliveries'
@@ -81,8 +81,14 @@ export function rawWorkload(s: GameState, b: BuildingEntity, courierWork: number
     case 'sawyer': return Math.min(TUNING.workloadCap, b.logsIn + townSupply(s, 'log', b.id))
     case 'keeper': {
       let n = 0
-      for (const item of effectiveSells(b)) n += countItem(b.storage, item) + townSupply(s, item)
-      return Math.min(TUNING.workloadCap, n)
+      let menu = false
+      for (const item of effectiveSells(b)) {
+        const held = countItem(b.storage, item) + townSupply(s, item)
+        n += held
+        if (held > 0 && VISITOR_MENU.includes(item)) menu = true
+      }
+      // Visitors buy one at a time, so any visitor-menu goods to sell keep a keeper on (visitors spec).
+      return Math.min(TUNING.workloadCap, menu ? Math.max(n, TUNING.perWorker.keeper) : n)
     }
     case 'courier': return courierWork
     // A field or orchard always wants its farmer while it has room for the harvest.

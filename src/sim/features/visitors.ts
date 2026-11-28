@@ -145,13 +145,13 @@ function squareTiles(s: GameState): number[] {
 /** The next wanted item not yet bought or given up on. */
 const nextWant = (v: VisitorEntity): ItemKind | undefined => v.wants.find((i) => !v.bought.includes(i) && !v.missed.includes(i))
 
-/** The nearest stall with a keeper on duty that sells the item and has one. */
+/** The nearest stall that employs a keeper, sells the item and has one (the keeper may have stepped away). */
 function stallFor(s: GameState, v: VisitorEntity, item: ItemKind): BuildingEntity | null {
   let best: BuildingEntity | null = null
   let bd = Infinity
   for (const e of Object.values(s.entities)) {
     if (e.kind !== 'building' || e.type !== 'marketStall') continue
-    if (!effectiveSells(e).includes(item) || countItem(e.storage, item) <= 0 || staffOnDuty(s, e).length === 0) continue
+    if (!effectiveSells(e).includes(item) || countItem(e.storage, item) <= 0 || e.staff.length === 0) continue
     const d = distanceToEntity(e, v.x, v.z)
     if (d < bd) { bd = d; best = e }
   }
@@ -300,8 +300,14 @@ function tickVisitor(s: GameState, v: VisitorEntity, ctx: SimContext, open: bool
     const item = nextWant(v)
     if (item) {
       const stall = stallFor(s, v, item)
-      const near = stall && distanceToEntity(stall, v.x, v.z) <= TUNING.interactReach + 0.5
-      if (near && sellToVisitor(s, stall, item, v.id, ctx) > 0) v.bought.push(item)
+      const near = !!stall && distanceToEntity(stall, v.x, v.z) <= TUNING.interactReach + 0.5
+      // The keeper must be at the stall to sell (visitors spec); wait a little for them to come back.
+      if (near && staffOnDuty(s, stall).length === 0 && (t.waited ?? 0) < TUNING.visitorPatienceTicks) {
+        t.waited = (t.waited ?? 0) + TUNING.workerActionTicks
+        t.ticks = TUNING.workerActionTicks
+        return
+      }
+      if (near && staffOnDuty(s, stall).length > 0 && sellToVisitor(s, stall, item, v.id, ctx) > 0) v.bought.push(item)
       else v.missed.push(item)
     }
     v.task = null

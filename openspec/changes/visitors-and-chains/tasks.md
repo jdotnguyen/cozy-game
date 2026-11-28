@@ -89,13 +89,13 @@
 
 ## 5. Balance and performance
 
-- [ ] 5.1 Extend `balance.test.ts`:
+- [x] 5.1 Extend `balance.test.ts`:
   - the 40-minute session still keeps every bar in its band
   - Tourism now gets most of its points from visitors
   - a starter town that builds a field and a bakery serves visitors by day 2
 
   Retune the numbers in `tuning.ts` and the design if needed. Verify with `npx vitest run src/sim/balance.test.ts`.
-- [ ] 5.2 Perf check: a town with 20 visitors and 10 residents runs 10 in-game minutes of ticks in under 3 s headless. Verify with a timed test.
+- [x] 5.2 Perf check: a town with 20 visitors and 10 residents runs a real minute of play (1,200 ticks) in under 3 s headless. Verify with a timed test.
 
 ## 6. Rendering and UI (implementer agents)
 

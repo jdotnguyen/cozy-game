@@ -133,6 +133,7 @@ export const TUNING = {
   visitorJitter: 0.2,
   visitorSpeed: 2.4,
   visitorRestTicks: secs(6),
+  visitorPatienceTicks: secs(10), // how long a visitor waits at a stall for its keeper to be there
   visitorRestRadius: 5, // rest by a bench, lamp or decoration this close to the square
   visitorMaxStayHours: 3, // safety limit, in in-game hours
   trainEveryHours: 3,

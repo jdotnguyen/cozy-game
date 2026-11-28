@@ -185,6 +185,8 @@ Visitors don't block walking, as residents don't.
   - Visitors buy only menu items that the stall sells (ticked, or surplus).
   - So surplus logs go to the market, and surplus lanterns wait for visitors.
 - **Menu items need supply.** `needsOf` posts a menu-item need only when some source in town holds that item. This stops stalls posting deliveries for bread before there is a bakery, which would fill the jobs board with jobs that can't be done.
+- **Keepers stay for visitors.** A keeper's workload counts stock in units of 20, so a few loaves would never keep one on, and the morning rebalance would move them away. While a stall sells a visitor-menu item that it or the town holds, its workload is at least one keeper's worth (found by the balance test in task 5.1).
+- **Patience at the stall.** Visitors head for a stall that employs a keeper, not only one whose keeper is standing there at that moment. At the stall they wait up to 10 s for the keeper to be on duty before giving up, because a keeper may have stepped away to carry something.
 - **Ticked by default.** New stalls tick `plank` plus every menu item. Upgraded towns get the menu items ticked on their existing stalls.
 
 ### 6. Evening hours, faster regrowth

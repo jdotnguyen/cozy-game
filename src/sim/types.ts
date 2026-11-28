@@ -264,7 +264,8 @@ export interface ResidentEntity {
 /** What a visitor is doing now (visitors-and-chains, Decision 4). */
 export type VisitorTask =
   | { t: 'walk'; path: number[]; step: number; goals: number[]; nav: number }
-  | { t: 'act'; ticks: number; stallId: EntityId | null }
+  /** Buying at a stall; `waited` counts ticks spent waiting for its keeper to come back. */
+  | { t: 'act'; ticks: number; stallId: EntityId | null; waited?: number }
   | { t: 'wait'; ticks: number }
 
 export type VisitorStep = 'toSquare' | 'shop' | 'rest' | 'leave'

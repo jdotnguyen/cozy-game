@@ -8,6 +8,7 @@ import { GOALS } from './features/notebook'
 import { tierOf } from './features/progression'
 import { countItem } from './inventory'
 import { createSim, defaultSettings, newGame } from './index'
+import { makeBuilding } from './construct'
 import { townSquare } from './square'
 import { build, chopLogs, exec, P, pickAllPiles, player, rejection, run, standNear, use, type TestSim } from './testing'
 import { secs, TUNING } from './tuning'
@@ -130,11 +131,79 @@ describe('first-session balance', () => {
     it(`Scripted first session (${seed}): tier 1 in every bar within 40 minutes, tier 3 in none`, () => {
       const s = session(seed)
       const report = BARS.map((b) => `${b} ${Math.floor(s.progress.best[b])}`).join(', ')
-      console.log(`${seed}: ${report}; level ${s.progress.level}`)
+      const fromVisitors = (s.notebook.stats.visitors ?? 0) + (s.notebook.stats.visitorsServed ?? 0)
+      console.log(`${seed}: ${report}; level ${s.progress.level}; visitors ${s.notebook.stats.visitors ?? 0}, served ${s.notebook.stats.visitorsServed ?? 0}, Tourism from visitors ${fromVisitors}`)
+      // Visitors are Tourism's biggest single source (visitors-and-chains, task 5.1).
+      expect(fromVisitors, report).toBeGreaterThanOrEqual(0.4 * s.progress.best.tourism)
       for (const bar of BARS) {
         expect(tierOf(s.progress.best[bar]), `${bar}: ${report}`).toBeGreaterThanOrEqual(1)
         expect(tierOf(s.progress.best[bar]), `${bar}: ${report}`).toBeLessThan(3)
       }
     }, 300_000)
   }
+})
+
+// ---------------------------------------------------------------------------------------------
+// visitors-and-chains tasks 5.1 and 5.2.
+
+describe('visitors and chains', () => {
+  it('a starter town that adds a wheat field, a bakery and homes for their staff serves visitors by day 2', () => {
+    const s = newGame({ ...defaultSettings('BALANCE-BREAD'), starterTown: true })
+    const sim = createSim(s)
+    const sq = townSquare(s)!
+    const spots: [BuildingEntity['type'], number, number][] = [
+      ['wheatField', -14, 8], ['bakery', -9, 8], ['cottage', -14, -10], ['cottage', -10, -10], ['cottage', -6, -10],
+    ]
+    for (const [type, dx, dz] of spots) {
+      const x = sq.x + dx
+      const z = sq.z + dz
+      for (let j = 0; j < 4; j++) for (let i = 0; i < 4; i++) {
+        const k = tileIndex(s, x + i, z + j)
+        const id = s.map.occupant[k]
+        if (id && s.entities[id]?.kind === 'tree') { delete s.entities[id]; s.map.occupant[k] = '' }
+        s.map.terrain[k] = 0
+      }
+      makeBuilding(s, type, x, z)
+    }
+    s.navVersion++
+    const dayTwo = 2 * TUNING.dayTicks
+    for (let i = 0; i < dayTwo && !(s.notebook.stats.visitorsServed ?? 0); i++) sim.tick()
+    expect(s.notebook.stats['made:bread'] ?? 0, 'bread baked').toBeGreaterThan(0)
+    expect(s.notebook.stats.visitorsServed ?? 0, 'visitors served by day 2').toBeGreaterThan(0)
+  }, 300_000)
+
+  it('Perf: 20 visitors and 10 residents run a real minute of play (1,200 ticks) in under 3 s headless', () => {
+    const s = newGame({ ...defaultSettings('BALANCE-PERF'), starterTown: true })
+    const sim = createSim(s)
+    const sq = townSquare(s)!
+    s.settings.rules.maxVisitors = 20
+    for (let k = 0; k < 4; k++) {
+      const x = sq.x - 16 + k * 4
+      const z = sq.z - 12
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 4; i++) {
+        const t = tileIndex(s, x + i, z + j)
+        const id = s.map.occupant[t]
+        if (id && s.entities[id]?.kind === 'tree') { delete s.entities[id]; s.map.occupant[t] = '' }
+      }
+      makeBuilding(s, 'townhouse', x, z)
+    }
+    s.navVersion++
+    run(sim, 20) // residents move in
+    // Twenty visitors arriving at once through the road, each with a full visit ahead of them.
+    const entry = s.town.roadEntry ?? tileIndex(s, sq.x, sq.z)
+    for (let k = 0; k < 20; k++) {
+      const id = `e${s.nextId++}`
+      s.entities[id] = {
+        id, kind: 'visitor', x: (entry % s.map.w) + 0.5, z: Math.floor(entry / s.map.w) + 0.5, facing: 0, look: k % 8,
+        gateway: 'road', wants: ['bread'], bought: [], missed: [], arrived: s.tick, step: 'toSquare', task: null, moving: false, acting: 0,
+      }
+    }
+    const t0 = performance.now()
+    run(sim, 1200)
+    const ms = performance.now() - t0
+    const count = (kind: string) => Object.values(s.entities).filter((e) => e.kind === kind).length
+    console.log(`perf: 20 visitors at the start, ${count('resident')} residents, 1200 ticks in ${ms.toFixed(0)} ms`)
+    expect(count('resident')).toBeGreaterThanOrEqual(10)
+    expect(ms).toBeLessThan(3000)
+  }, 120_000)
 })
