@@ -18,10 +18,10 @@ Slices marked [UI] go to the `implementer` agent. Everything else stays in the m
 
 ## 3. Net protocol (pure, Node-tested)
 
-- [ ] 3.1 `src/net/roomCode.ts`: generate codes (24 letters, `crypto.getRandomValues`), normalise them (case and spaces) and map them to a peer id. Verify with tests for the alphabet, the length and `"ktr bwe"` normalising to `KTRBWE`.
-- [ ] 3.2 `src/net/protocol.ts`: message types, guards, the 64 KB cap, the guest command allowlist, and the token-bucket rate limiter. Verify with tests: garbage, oversized and unknown kinds are dropped; `setTownSetting` and `playerJoin` from a guest are refused; the 61st command in a second is dropped.
-- [ ] 3.3 `src/net/diff.ts`: the keyed patch builder and applier (entities and players by id, top-level keys, map arrays by index, positions rounded to 0.01). Verify with a property test: after random sim runs, applying the patches to a snapshot gives the host state, up to rounding.
-- [ ] 3.4 Snapshot encoding: gzip through `CompressionStream`, 16 KB chunks, and reassembly. Verify with a round-trip test on the starter fixture and a chunk-count check.
+- [x] 3.1 `src/net/roomCode.ts`: generate codes (24 letters, `crypto.getRandomValues`), normalise them (case and spaces) and map them to a peer id. Verify with tests for the alphabet, the length and `"ktr bwe"` normalising to `KTRBWE`.
+- [x] 3.2 `src/net/protocol.ts`: message types, guards, the 64 KB cap, the guest command allowlist, and the token-bucket rate limiter. Verify with tests: garbage, oversized and unknown kinds are dropped; `setTownSetting` and `playerJoin` from a guest are refused; the 61st command in a second is dropped.
+- [x] 3.3 `src/net/diff.ts`: the keyed patch builder and applier (entities and players by id, top-level keys, map arrays by index, positions rounded to 0.01). Verify with a property test: after random sim runs, applying the patches to a snapshot gives the host state, up to rounding.
+- [x] 3.4 Snapshot encoding: gzip through `CompressionStream`, 16 KB chunks, and reassembly. Verify with a round-trip test on the starter fixture and a chunk-count check.
 
 ## 4. Transport
 

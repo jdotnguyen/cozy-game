@@ -29,7 +29,14 @@ export function createSim(state: GameState): Sim {
   const applyQueued = () => {
     const cmds = queue.splice(0, queue.length)
     for (const cmd of cmds) {
-      const reason = applyCommand(state, cmd, ctx)
+      let reason: string | void
+      try {
+        reason = applyCommand(state, cmd, ctx)
+      } catch {
+        // A malformed command (for example from a co-op guest) must never stop the town.
+        // Handlers validate before they mutate, so a throw leaves state as it was.
+        reason = 'That didn’t work'
+      }
       if (reason) ctx.emit({ type: 'rejected', playerId: cmd.playerId, command: cmd.type, reason })
     }
   }
