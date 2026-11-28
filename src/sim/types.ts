@@ -420,6 +420,7 @@ export type Command =
   | { type: 'setPinned'; playerId: PlayerId; residentId: EntityId; pinned: boolean }
   | { type: 'setStaffLimit'; playerId: PlayerId; workplaceId: EntityId; limit: number }
   | { type: 'setStallItems'; playerId: PlayerId; stallId: EntityId; items: ItemKind[] }
+  | { type: 'setRecipe'; playerId: PlayerId; buildingId: EntityId; recipe: RecipeId }
   | { type: 'cancelDelivery'; playerId: PlayerId; deliveryId: string }
   | { type: 'setTownSetting'; playerId: PlayerId; key: string; value: number | boolean }
   | { type: 'claimGoal'; playerId: PlayerId; goalId: string }

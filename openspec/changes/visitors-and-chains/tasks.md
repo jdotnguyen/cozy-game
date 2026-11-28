@@ -21,7 +21,7 @@
 
 ## 2. Recipe workplaces
 
-- [ ] 2.1 Add `src/sim/features/recipes.ts`:
+- [x] 2.1 Add `src/sim/features/recipes.ts`:
   - the recipe table with gates
   - `BuildingDef.recipes` and the eight building definitions (Decision 3)
   - system 52 making goods only while worked, with inputs held and room in the output
@@ -32,7 +32,7 @@
   - a field grows wheat with a farmer
   - the apple-pie gate is enforced
   - switching recipe changes what is made
-- [ ] 2.2 Plug recipe buildings into `stock.ts` (source, held, take, room, give), `deliveries.ts` (input needs up to 20, outputs stored at 10) and `workplaces.ts` (role workloads and perWorker). New roles station at work in `workers.ts`. Verify with tests:
+- [x] 2.2 Plug recipe buildings into `stock.ts` (source, held, take, room, give), `deliveries.ts` (input needs up to 20, outputs stored at 10) and `workplaces.ts` (role workloads and perWorker). New roles station at work in `workers.ts`. Verify with tests:
   - a staffed bakery posts wheat deliveries
   - a courier carries wheat from a field to the bakery and bread to a crate
   - a field hires one farmer

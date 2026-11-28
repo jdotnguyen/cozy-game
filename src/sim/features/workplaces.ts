@@ -9,11 +9,12 @@ import type { SimContext } from '../sim'
 import { system } from '../systems'
 import { crossedTime } from '../time'
 import { TICK_HZ, TUNING } from '../tuning'
-import type { BuildingEntity, EntityId, GameState, ResidentEntity, WorkRole } from '../types'
+import type { BuildingEntity, EntityId, GameState, ItemKind, ResidentEntity, WorkRole } from '../types'
 import { tileIndex } from '../world'
 import { doableCount, releaseClaim, townSupply } from './deliveries'
 import { onInteractBuilding, startActing } from './interact'
 import { canPlantAt } from './trees'
+import { recipeInputs, recipeOf } from './recipes'
 
 export function roleOf(b: BuildingEntity): WorkRole | null {
   return BUILDINGS[b.type].workplace?.role ?? null
@@ -83,6 +84,14 @@ export function rawWorkload(s: GameState, b: BuildingEntity, courierWork: number
       return Math.min(TUNING.workloadCap, n)
     }
     case 'courier': return courierWork
+    // A field or orchard always wants its farmer while it has room for the harvest.
+    case 'farmer': return recipeOf(b) && spaceFor(b.out, Object.keys(recipeOf(b)?.outputs ?? {})[0] as ItemKind) > 0 ? TUNING.perWorker.farmer : 0
+    case 'baker':
+    case 'crafter': {
+      let n = 0
+      for (const item of recipeInputs(b)) n += countItem(b.storage, item) + townSupply(s, item, b.id)
+      return Math.min(TUNING.workloadCap, n)
+    }
     default: return 0
   }
 }

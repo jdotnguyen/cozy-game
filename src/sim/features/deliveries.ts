@@ -10,7 +10,8 @@ import type { BuildingEntity, Delivery, Entity, EntityId, GameState, ItemKind, R
 import { distanceToEntity } from '../world'
 import { remainingNeeds } from './building'
 import { priceOf } from './economy'
-import { heldAt, heldItems, isSource, roomAt, storages } from './stock'
+import { heldAt, heldItems, isSource, leftoverAt, roomAt, storages } from './stock'
+import { isRecipeWorkplace, recipeInputs } from './recipes'
 
 const newJobId = (s: GameState, prefix: string) => `${prefix}${s.nextJobId++}`
 
@@ -42,6 +43,7 @@ export function needsOf(s: GameState, e: Entity): [ItemKind, number][] {
   if (e.kind === 'blueprint') return e.constructing < 0 ? (Object.entries(remainingNeeds(e)) as [ItemKind, number][]) : []
   if (e.kind !== 'building' || e.staff.length === 0) return []
   if (e.type === 'sawmill') return [['log', Math.max(0, TUNING.sawmillWantLogs - e.logsIn)]]
+  if (isRecipeWorkplace(e)) return recipeInputs(e).map((item) => [item, Math.max(0, TUNING.recipeInputTarget - countItem(e.storage, item))])
   if (e.type === 'marketStall') {
     // A visitor-menu item is asked for only once the town holds some, so a stall ticking bread before
     // there is a bakery doesn't fill the queue with jobs nobody can do (economy spec).
@@ -57,7 +59,7 @@ function storableOutputs(e: Entity): ItemKind[] {
   if (e.kind !== 'building') return []
   if (e.type === 'foresterHut') return ['log']
   if (e.type === 'sawmill') return ['plank']
-  if (e.type === 'marketStall') return heldItems(e).map(([item]) => item)
+  if (e.type === 'marketStall' || isRecipeWorkplace(e)) return heldItems(e).map(([item]) => item)
   return []
 }
 
@@ -120,7 +122,9 @@ export function updateDeliveries(s: GameState): void {
       let queued = 0
       for (const d of s.deliveries) if (d.item === item && (d.from === src.id || d.claim?.from === src.id) && !d.claim?.picked) queued += d.qty
       let spare = heldAt(src, item) - queued
-      const at = src.type === 'marketStall' ? 1 : TUNING.storeAt // a stall clears out what it stopped selling
+      // A stall clears out what it stopped selling, and a recipe workplace the inputs of an old recipe.
+      const at = src.type === 'marketStall' || (isRecipeWorkplace(src) && leftoverAt(src, item) > 0) ? 1
+        : isRecipeWorkplace(src) ? TUNING.recipeStoreAt : TUNING.storeAt
       while (spare >= at) {
         const q = Math.min(TUNING.courierCarry, spare)
         post(s, item, q, src.id, null)
