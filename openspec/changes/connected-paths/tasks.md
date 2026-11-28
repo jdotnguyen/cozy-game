@@ -2,7 +2,7 @@
 
 ## 1. Kerb rule
 
-- [ ] 1.1 Add `src/render/pathKerbs.ts`: a pure function from floor, map size and a "joins" test to slab, edge-kerb and corner-cap lists, with no three.js (design, Decision 2). Verify with `src/render/pathKerbs.test.ts`:
+- [x] 1.1 Add `src/render/pathKerbs.ts`: a pure function from floor, map size and a "joins" test to slab, edge-kerb and corner-cap lists, with no three.js (design, Decision 2). Verify with `src/render/pathKerbs.test.ts`:
   - a single tile gets 4 kerbs
   - a straight lane gets side kerbs and closed ends
   - an L shape gets one corner cap on the inside of the turn
