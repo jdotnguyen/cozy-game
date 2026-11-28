@@ -9,7 +9,7 @@ import type { SimContext } from '../sim'
 import { system } from '../systems'
 import { TUNING } from '../tuning'
 import { Floor, Terrain, type GameState, type Player, type TreeEntity } from '../types'
-import { addEntity, inBounds, isOwned, newId, tileIndex, tileXZ } from '../world'
+import { addEntity, inBounds, isOwned, newId, presentPlayers, tileIndex, tileXZ } from '../world'
 import { onInteract, onInteractNothing, startActing } from './interact'
 import { dropPile } from './items'
 
@@ -97,7 +97,7 @@ onInteractNothing((s, p, ctx) => {
 export function someoneOnTile(s: GameState, x: number, z: number): boolean {
   const r = TUNING.playerRadius
   const overlaps = (px: number, pz: number) => px + r > x && px - r < x + 1 && pz + r > z && pz - r < z + 1
-  for (const p of Object.values(s.players)) if (overlaps(p.x, p.z)) return true
+  for (const p of presentPlayers(s)) if (overlaps(p.x, p.z)) return true
   for (const e of Object.values(s.entities)) if ((e.kind === 'resident' || e.kind === 'visitor') && overlaps(e.x, e.z)) return true
   return false
 }

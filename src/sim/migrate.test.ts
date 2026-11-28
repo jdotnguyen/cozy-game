@@ -289,9 +289,9 @@ describe('upgrading version 3 towns', () => {
     expect(s.coins).toBe(coins)
   })
 
-  it('Older versions: a version 1 and a version 2 save reach version 4 in one load', () => {
-    expect(parseSaveText(fixture('slice')).state.formatVersion).toBe(4)
-    expect(parseSaveText(fixtureV2('decorated')).state.formatVersion).toBe(4)
+  it('Older versions: a version 1 and a version 2 save reach the current version in one load', () => {
+    expect(parseSaveText(fixture('slice')).state.formatVersion).toBe(SAVE_FORMAT_VERSION)
+    expect(parseSaveText(fixtureV2('decorated')).state.formatVersion).toBe(SAVE_FORMAT_VERSION)
     expect(parseSaveText(fixtureV2('decorated')).state.visitors).toBeDefined()
   })
 
@@ -308,10 +308,10 @@ describe('upgrading version 3 towns', () => {
   })
 })
 
-describe('format 4 new towns', () => {
+describe('format 4 new towns (still true in format 5)', () => {
   it('a new town has visitors, the new rules and recipe fields', () => {
     const s = newGame({ ...defaultSettings("FORMAT-4"), starterTown: true })
-    expect(s.formatVersion).toBe(4)
+    expect(s.formatVersion).toBe(SAVE_FORMAT_VERSION)
     expect(s.visitors).toMatchObject({ today: 0, servedToday: 0 })
     expect(s.visitors.next.road).toBeGreaterThanOrEqual(s.tick) // the first visitor is scheduled, not yet here
     expect(s.settings.rules).toMatchObject({ maxVisitors: 8, keepLevel: 40 })
@@ -319,3 +319,61 @@ describe('format 4 new towns', () => {
   })
 })
 
+
+// ---------------------------------------------------------------------------------------------
+// online-coop: upgrading version 4 towns (save-game spec).
+
+const fixtureV4 = (name: string) => fs.readFileSync(path.join(__dirname, 'fixtures', `${name}.v4.json`), 'utf8')
+
+describe('upgrading version 4 towns', () => {
+  it('Upgrade a visitor town: opens unchanged, with one player named Mayor who is the host', () => {
+    const raw = JSON.parse(fixtureV4('visitors')).state
+    const s = parseSaveText(fixtureV4('visitors')).state
+    expect(s.formatVersion).toBe(5)
+    expect(SAVE_FORMAT_VERSION).toBe(5)
+    expect(Object.keys(s.players)).toEqual(['p1'])
+    expect(s.players.p1).toMatchObject({ name: 'Mayor', away: false, key: null })
+    expect(s.host).toBe('p1')
+    expect(s.nextGuest).toBe(1)
+    expect(s.coins).toBe(raw.coins)
+    expect(holdings(s)).toEqual(holdings(raw))
+    const { host: _h, nextGuest: _n, formatVersion: _f, players: _p, ...rest } = s as any
+    const { formatVersion: _rf, players: _rp, ...rawRest } = raw
+    expect(rest).toEqual(rawRest)
+  })
+
+  it('Older versions to 5: version 1, 2 and 3 saves reach version 5 in one load', () => {
+    for (const text of [fixture('slice'), fixtureV2('decorated'), fixtureV3('starter')]) {
+      const s = parseSaveText(text).state
+      expect(s.formatVersion).toBe(5)
+      expect(s.players[s.host]?.name).toBe('Mayor')
+    }
+  })
+
+  it('keeps one safety copy of the version 4 text', async () => {
+    const text = fixtureV4('visitors')
+    await set('cozy-town:town:v4town', text)
+    await loadTown('v4town')
+    expect(await get(safetyCopyKey('v4town', 4))).toBe(text)
+  })
+
+  it('Guests saved as away: a town saved with a guest in it loads with the guest away and their backpack kept', () => {
+    const s = parseSaveText(fixtureV4('visitors')).state
+    const sim = createSim(s)
+    sim.submit({ type: 'playerJoin', playerId: 'p1', name: 'Sam', character: 'characterMaleB', key: 'dev-sam' })
+    sim.tick()
+    const g = Object.values(s.players).find((p) => p.key === 'dev-sam')!
+    g.backpack[0] = { item: 'log', qty: 12 }
+    // The host saves while Sam is connected; on load, nobody is connected yet.
+    const loaded = parseSaveText(JSON.stringify(wrap(s))).state
+    expect(s.players[g.id]?.away).toBe(false)
+    expect(loaded.players[g.id]).toMatchObject({ name: 'Sam', key: 'dev-sam', away: true })
+    expect(loaded.players[g.id]?.backpack[0]).toEqual({ item: 'log', qty: 12 })
+  })
+
+  it('a save whose host player is missing is rejected as damaged', () => {
+    const file = wrap(parseSaveText(fixtureV4('visitors')).state) as any
+    file.state.host = 'nobody'
+    expect(() => parseSaveText(JSON.stringify(file))).toThrow(/damaged or incomplete/)
+  })
+})

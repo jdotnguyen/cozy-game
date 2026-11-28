@@ -98,6 +98,12 @@ export interface TownRules {
 
 export interface Player {
   id: PlayerId
+  /** Shown on name tags and in join/leave notices (online-coop). */
+  name: string
+  /** Left the town: kept with their backpack but out of the world until they rejoin (game-simulation spec). */
+  away: boolean
+  /** The guest device's random id, used to recognise a rejoining guest; null for the host. */
+  key: string | null
   character: string
   x: number
   z: number
@@ -357,8 +363,12 @@ export interface ProgressState {
 }
 
 export interface GameState {
-  formatVersion: 4
+  formatVersion: 5
   tick: number
+  /** The town's host player: the only one who may change town settings or admit players. */
+  host: PlayerId
+  /** Counter for guest player ids (g1, g2, ...). */
+  nextGuest: number
   settings: WorldSettings
   rng: RngState
   map: {
@@ -431,6 +441,10 @@ export type Command =
   | { type: 'placeDecoration'; playerId: PlayerId; decor: DecorId; x: number; z: number; rot: Rotation }
   | { type: 'plantSaplings'; playerId: PlayerId; tiles: number[] }
   | { type: 'travelToSquare'; playerId: PlayerId }
+  /** Host only: admit a guest by device key (a new player, or the away player with that key); key null renames the host. */
+  | { type: 'playerJoin'; playerId: PlayerId; name: string; character: string; key: string | null }
+  /** Host only: mark a guest away. */
+  | { type: 'playerLeave'; playerId: PlayerId; guestId: PlayerId }
 
 export type CommandType = Command['type']
 
@@ -464,3 +478,5 @@ export type SimEvent =
   | { type: 'visitorBought'; id: EntityId; item: ItemKind; coins: number; x: number; z: number }
   | { type: 'visitorLeft'; id: EntityId; mood: VisitorMood; missed: ItemKind[] }
   | { type: 'made'; buildingId: EntityId; item: ItemKind; qty: number }
+  | { type: 'playerJoined'; playerId: PlayerId; name: string; rejoin: boolean }
+  | { type: 'playerLeft'; playerId: PlayerId; name: string }

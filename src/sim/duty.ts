@@ -5,7 +5,7 @@ import { hasAbility } from './tiers'
 import { isWorkday, timeOfDay } from './time'
 import { TUNING } from './tuning'
 import type { BuildingEntity, GameState, ResidentEntity } from './types'
-import { distanceToEntity } from './world'
+import { distanceToEntity, presentPlayers } from './world'
 
 /** In the evening-hours window: from dusk until 2 in-game hours after (town-progression spec, Evening hours). */
 export function isEvening(s: GameState): boolean {
@@ -46,7 +46,7 @@ export function staffOnDuty(s: GameState, b: BuildingEntity): ResidentEntity[] {
 
 /** A player within reach is working it by hand. */
 export function playerAt(s: GameState, b: BuildingEntity): boolean {
-  return Object.values(s.players).some((p) => distanceToEntity(b, p.x, p.z) <= TUNING.interactReach)
+  return presentPlayers(s).some((p) => distanceToEntity(b, p.x, p.z) <= TUNING.interactReach)
 }
 
 /** Worked by a staff member on duty or by a player in reach. */

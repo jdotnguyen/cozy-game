@@ -10,6 +10,7 @@ import { TICK_HZ, TUNING } from '../tuning'
 import type { GameState, Player } from '../types'
 import { isWalkable, tileSpeed } from '../world'
 import { pickUpPile } from './items'
+import { freeSquareSpot, presentPlayers } from './players'
 
 const INV_SQRT2 = Math.SQRT1_2
 
@@ -66,7 +67,7 @@ export function autoPickup(s: GameState, p: Player, ctx: SimContext): void {
 }
 
 system(10, (s, ctx) => {
-  for (const p of Object.values(s.players)) {
+  for (const p of presentPlayers(s)) {
     if (p.cooldown > 0) p.cooldown--
     if (p.acting > 0) p.acting--
     movePlayer(s, p)
@@ -80,19 +81,9 @@ system(10, (s, ctx) => {
 export const QUICK_TRAVEL_LOCKED = `Quick travel unlocks at ${abilityLabel('quickTravel')}`
 on('travelToSquare', (s, _cmd, _ctx, p) => {
   if (!hasAbility(s, 'quickTravel')) return QUICK_TRAVEL_LOCKED
-  const sq = townSquare(s)
-  if (!sq) return 'There is no Town Square'
+  if (!townSquare(s)) return 'There is no Town Square'
   // The nearest square tile no one else is standing on.
-  const others = Object.values(s.players).filter((o) => o.id !== p.id)
-  let best: [number, number] | null = null
-  let bestD = Infinity
-  for (let dz = 0; dz < sq.d; dz++) for (let dx = 0; dx < sq.w; dx++) {
-    const x = sq.x + dx + 0.5
-    const z = sq.z + dz + 0.5
-    if (others.some((o) => Math.hypot(o.x - x, o.z - z) < 0.5)) continue
-    const d = Math.hypot(p.x - x, p.z - z)
-    if (d < bestD) { bestD = d; best = [x, z] }
-  }
+  const best = freeSquareSpot(s, p.x, p.z, p.id)
   if (!best) return 'The square is full'
   p.x = best[0]
   p.z = best[1]
