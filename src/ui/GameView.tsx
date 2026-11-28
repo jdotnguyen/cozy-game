@@ -3,7 +3,7 @@ import { Canvas } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import { SessionContext } from '../game/hooks'
 import { useKeyboard, type KeyHandlers } from '../game/input'
-import { copyBuilding, rotateTool, setMode, toggleBuild } from '../game/modes'
+import { copyBuilding, rotateTool, setMode, setNotebookOpen, toggleBuild } from '../game/modes'
 import { createSession } from '../game/session'
 import type { GameState } from '../sim'
 import { GameScene } from '../render/GameScene'
@@ -60,9 +60,7 @@ export function GameView({ initial, townId, fresh, onQuit, onExport, onSession }
         else session.setUi({ paused: !session.ui.paused })
       },
       onNotebook: () => {
-        const next = !session.ui.notebookOpen
-        session.setUi({ notebookOpen: next })
-        session.send({ type: 'setNotebookHidden', hidden: !next })
+        setNotebookOpen(session, !session.ui.notebookOpen)
       },
       onManage: () => openManage(session),
       onJobs: () => {

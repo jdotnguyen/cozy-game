@@ -12,9 +12,9 @@ Slices marked [UI] go to the `implementer` agent. Everything else stays in the m
 
 ## 2. Session: personal by player, pause rule
 
-- [ ] 2.1 Replace the `LOCAL_PLAYER` comparisons in `pumpEvents`, and elsewhere in `src/game` and `src/ui`, with `session.playerId`. Add `mode` and `net` to `Session`. Verify with a session test where `p2` rejections and notices don't reach a `p1` session, and with a grep showing no `LOCAL_PLAYER` left outside sim and newgame code.
-- [ ] 2.2 Filter `tipEvents` by player, as `cuesFor` does, and add the three Co-op tips. Verify with tips tests for "Friend picks up logs", "Town moment" and "First guest".
-- [ ] 2.3 Pause rule: the runner pauses only in solo mode or in host mode with no guests, and a guest joining unpauses it. In guest mode, N doesn't send `setNotebookHidden`. Verify with session tests for both pause cases and the guest Notebook.
+- [x] 2.1 Replace the `LOCAL_PLAYER` comparisons in `pumpEvents`, and elsewhere in `src/game` and `src/ui`, with `session.playerId`. Add `mode` and `net` to `Session`. Verify with a session test where `p2` rejections and notices don't reach a `p1` session, and with a grep showing no `LOCAL_PLAYER` left outside sim and newgame code.
+- [x] 2.2 Filter `tipEvents` by player, as `cuesFor` does, and add the three Co-op tips. Verify with tips tests for "Friend picks up logs", "Town moment" and "First guest".
+- [x] 2.3 Pause rule: the runner pauses only in solo mode or in host mode with no guests, and a guest joining unpauses it. In guest mode, N doesn't send `setNotebookHidden`. Verify with session tests for both pause cases and the guest Notebook.
 
 ## 3. Net protocol (pure, Node-tested)
 

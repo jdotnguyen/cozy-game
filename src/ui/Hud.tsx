@@ -5,7 +5,7 @@ import { ITEMS } from '../sim'
 import { GOALS, visibleGoals } from '../sim/features/notebook'
 import { BAR_NAMES } from '../sim/features/progression'
 import { clockText, dayNumber, phaseOf, timeOfDay } from '../sim/time'
-import { toggleBuild } from '../game/modes'
+import { setNotebookOpen, toggleBuild } from '../game/modes'
 import { goalTarget, needsBuildButton, trackGoal } from '../game/tracking'
 import { seenTipsByTopic, useTips } from '../game/tips'
 import { itemIcon } from './icons'
@@ -98,10 +98,7 @@ export function NotebookPanel() {
     jsonEqual,
   )
   const allDone = useSimSelector((s) => GOALS.every((g) => s.notebook.claimed[g.id]))
-  const toggle = (next: boolean) => {
-    session.setUi({ notebookOpen: next })
-    session.send({ type: 'setNotebookHidden', hidden: !next })
-  }
+  const toggle = (next: boolean) => setNotebookOpen(session, next)
   const showTab = useClosedAfterExit(open)
   return (
     <>

@@ -52,10 +52,53 @@ export interface ViewState {
   panInput: { x: number; y: number }
 }
 
+/** A player colour, from the UI role faces (player-presence spec). */
+export type PlayerColour = 'reward' | 'info' | 'danger' | 'go'
+
+export interface RosterEntry {
+  id: string
+  name: string
+  colour: PlayerColour
+}
+
+/**
+ * The co-op link a session has while a room is open (host) or while joined (guest). The session
+ * only needs to know who is here; src/net implements the rest (online-coop design, Decision 6).
+ */
+export interface NetLink {
+  role: 'host' | 'guest'
+  /** The room code (host only). */
+  code: string | null
+  /** Everyone in town, host first. */
+  roster(): RosterEntry[]
+  subscribe(fn: () => void): () => void
+  /** Host only: remove a guest from the room. */
+  removeGuest?(playerId: string): void
+  /** Host: stop inviting. Guest: leave town. */
+  close(): void
+}
+
+export type SessionMode = 'solo' | 'host' | 'guest'
+
+export interface SessionOptions {
+  /** A guest's mirror of the host's town, standing in for the local sim and runner. */
+  sim?: Sim
+  runner?: Runner
+  playerId?: string
+  mode?: SessionMode
+}
+
 export interface Session {
   sim: Sim
   runner: Runner
   playerId: string
+  /** Solo, hosting a room, or a guest in someone else's town. */
+  mode: SessionMode
+  net: NetLink | null
+  /** Attach or detach the co-op link (sets mode for a host; a guest is always a guest). */
+  setNet(link: NetLink | null): void
+  /** Other players are connected, so the town must not pause (online-coop spec). */
+  shared(): boolean
   view: ViewState
   /** Interpolation alpha between the previous and current tick, updated each frame. */
   alpha: number
@@ -71,9 +114,11 @@ export interface Session {
   state(): GameState
 }
 
-export function createSession(state: GameState): Session {
-  const sim = createSim(state)
-  const runner = createRunner(sim)
+export function createSession(state: GameState, opts: SessionOptions = {}): Session {
+  const sim = opts.sim ?? createSim(state)
+  const runner = opts.runner ?? createRunner(sim)
+  const playerId = opts.playerId ?? state.host ?? LOCAL_PLAYER
+  let offRoster: (() => void) | null = null
   const uiListeners = new Set<() => void>()
   const eventListeners = new Set<(e: SimEvent[]) => void>()
   let noticeId = 1
@@ -81,13 +126,27 @@ export function createSession(state: GameState): Session {
   const session: Session = {
     sim,
     runner,
-    playerId: LOCAL_PLAYER,
+    playerId,
+    mode: opts.mode ?? 'solo',
+    net: null,
+    setNet(link) {
+      offRoster?.()
+      offRoster = null
+      session.net = link
+      if (session.mode !== 'guest') session.mode = link ? 'host' : 'solo'
+      if (link) offRoster = link.subscribe(() => { syncPause(); for (const l of uiListeners) l() })
+      syncPause()
+      for (const l of uiListeners) l()
+    },
+    shared() {
+      return session.mode === 'guest' || (!!session.net && session.net.roster().length > 1)
+    },
     view: { avatar: null, target: { x: state.map.spawnX + 0.5, z: state.map.spawnZ + 0.5 }, viewHeight: 14, pan: null, panInput: { x: 0, y: 0 } },
     alpha: 0,
     ui: { mode: { kind: 'play' }, panel: null, panelAnywhere: false, paused: false, settingsOpen: false, notebookOpen: !state.settings.notebookHidden, jobsOpen: false, notices: [],
       tracked: null, townOpen: false, notebookTab: 'goals' },
     send(cmd) {
-      sim.submit({ ...cmd, playerId: cmd.playerId ?? LOCAL_PLAYER } as Command)
+      sim.submit({ ...cmd, playerId: cmd.playerId ?? session.playerId } as Command)
       if (runner.paused && APPLY_WHILE_PAUSED.has(cmd.type)) sim.flush() // the Settings page, without advancing time
     },
     setUi(patch) {
@@ -95,8 +154,8 @@ export function createSession(state: GameState): Session {
       // Any other way of opening or closing a panel makes it an ordinary, nearby one.
       if ('panel' in patch && !('panelAnywhere' in patch)) session.ui = { ...session.ui, panelAnywhere: false }
       if ('paused' in patch) {
-        runner.paused = !!patch.paused
         if (!patch.paused) session.ui = { ...session.ui, settingsOpen: false }
+        syncPause()
       }
       for (const l of uiListeners) l()
     },
@@ -115,11 +174,14 @@ export function createSession(state: GameState): Session {
       const events = sim.drainEvents()
       if (!events.length) return
       const notices = events.flatMap((e) => {
-        if (e.type === 'rejected' && e.playerId === LOCAL_PLAYER) return [e.reason]
-        if (e.type === 'notice' && (e.playerId === null || e.playerId === LOCAL_PLAYER)) return [e.text]
+        if (e.type === 'rejected' && e.playerId === session.playerId) return [e.reason]
+        if (e.type === 'notice' && (e.playerId === null || e.playerId === session.playerId)) return [e.text]
+        // "Sam joined" / "Sam left", for everyone but Sam (online-coop spec).
+        if (e.type === 'playerJoined' && e.playerId !== session.playerId) return [`${e.name} joined`]
+        if (e.type === 'playerLeft' && e.playerId !== session.playerId) return [`${e.name} left`]
         return []
       })
-      for (const e of events) if (e.type === 'openPanel' && e.playerId === LOCAL_PLAYER) session.setUi({ panel: e.targetId })
+      for (const e of events) if (e.type === 'openPanel' && e.playerId === session.playerId) session.setUi({ panel: e.targetId })
       if (notices.length) {
         const now = performance.now()
         session.setUi({ notices: [...session.ui.notices, ...notices.map((text) => ({ id: noticeId++, text, at: now }))].slice(-4) })
@@ -129,6 +191,10 @@ export function createSession(state: GameState): Session {
     state() {
       return sim.getState()
     },
+  }
+  /** The menu being open pauses the town only when nobody else is playing in it. */
+  function syncPause() {
+    runner.paused = session.ui.paused && !session.shared()
   }
   return session
 }

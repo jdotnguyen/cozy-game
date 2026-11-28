@@ -65,3 +65,12 @@ export function copyBuilding(session: Session, targetId?: string): boolean {
   setMode(session, { kind: 'build', building, rot: b.rot })
   return true
 }
+
+/**
+ * Show or hide the Notebook. The host's choice is the town's setting; a guest's is personal to
+ * their screen (mayor-notebook spec, Guests hide the Notebook for themselves).
+ */
+export function setNotebookOpen(session: Session, open: boolean): void {
+  session.setUi({ notebookOpen: open })
+  if (session.mode !== 'guest') session.send({ type: 'setNotebookHidden', hidden: !open })
+}
