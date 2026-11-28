@@ -38,6 +38,7 @@ button.primary { background: var(--accent); border-color: #cf6f44; color: white;
 button.primary:hover:not(:disabled) { background: #f0976c; }
 button.ghost { background: transparent; }
 button.on { background: var(--accent-2); border-color: #4a9a44; color: white; }
+button.on:hover:not(:disabled) { background: #6cc064; }
 
 input[type='text'], input:not([type]) {
   font: inherit;
@@ -158,3 +159,37 @@ input[type='text'], input:not([type]) {
 .pause h2 { margin-top: 0; }
 .slider { display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .key-help { font-size: 12px; color: var(--ink-soft); margin-top: 10px; line-height: 1.5; }
+
+/* Workplaces: business cards, staff badges, Manage panel and jobs board (workplaces spec). */
+.interact-hint .business { margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line); }
+.staff-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.staff-badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
+.staff-badge img, .staff-badge .initial, .vacancy {
+  width: 28px; height: 28px; border-radius: 50%; background: var(--paper-2); border: 2px solid var(--line);
+  display: inline-grid; place-items: center; font-weight: 700; object-fit: cover;
+}
+.staff-badge.small img, .staff-badge.small .initial { width: 22px; height: 22px; }
+.vacancy { border-style: dashed; color: var(--ink-soft); }
+.business .figure { font-size: 12px; margin-top: 4px; }
+.business .problem, .world-label .problem { font-size: 12px; margin-top: 2px; color: #b3402f; font-weight: 700; }
+.manage { min-width: 250px; }
+.manage .row-line { display: flex; gap: 6px; align-items: center; padding: 3px 0; font-size: 13px; }
+.manage .row-line .grow { flex: 1; }
+.manage .row-line button { padding: 2px 8px; font-size: 12px; }
+.manage .muted, .jobs .muted { color: var(--ink-soft); font-size: 12px; }
+.manage .ticks { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; }
+.jobs-tab { position: absolute; left: 12px; top: 64px; pointer-events: auto; }
+.side-panel.jobs { left: 12px; right: auto; }
+.jobs .job { display: flex; gap: 6px; align-items: center; font-size: 13px; padding: 4px 0; border-bottom: 1px dashed var(--line); }
+.jobs .job .grow { flex: 1; }
+.jobs .job button { padding: 2px 8px; font-size: 12px; }
+.jobs h4 { margin: 10px 0 4px; font-size: 13px; }
+.settings { min-width: 380px; max-width: 460px; }
+.settings .tabs { display: flex; gap: 6px; margin-bottom: 10px; }
+.settings .setting { padding: 8px 0; border-bottom: 1px dashed var(--line); }
+.settings .setting .head { display: flex; gap: 8px; align-items: center; font-weight: 700; font-size: 14px; }
+.settings .setting .head .grow { flex: 1; }
+.settings .setting .desc { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+.settings .setting button { padding: 2px 8px; font-size: 12px; }
+.advanced { margin-top: 10px; font-size: 14px; }
+.advanced summary { cursor: pointer; font-weight: 700; }

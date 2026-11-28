@@ -3,15 +3,22 @@ import { BUILDINGS } from './buildings'
 import { emptySlots } from './inventory'
 import { createRng, hashString } from './rng'
 import { TUNING } from './tuning'
-import type { BuildingType, GameState, JobKind, Player, PlayerId, WorldSettings } from './types'
+import type { BuildingType, GameState, Player, PlayerId, TownRules, WorldSettings } from './types'
 import { generateWorld } from './worldgen'
 
 export const LOCAL_PLAYER: PlayerId = 'p1'
 
 export const MAP_SIZES = { small: 64, medium: 96, large: 128 } as const
 
+export function defaultRules(): TownRules {
+  return { courierFallbackSecs: TUNING.courierFallbackSecs.default, morningRebalance: true }
+}
+
 export function defaultSettings(seed: string): WorldSettings {
-  return { seed, size: 'medium', everythingUnlocked: false, notebookHidden: false, playerCharacter: 'characterFemaleA', townName: 'Cozy Town' }
+  return {
+    seed, size: 'medium', everythingUnlocked: false, notebookHidden: false, playerCharacter: 'characterFemaleA', townName: 'Cozy Town',
+    rules: defaultRules(),
+  }
 }
 
 export function createPlayer(id: PlayerId, character: string, x: number, z: number): Player {
@@ -25,9 +32,9 @@ export function newGame(settings: WorldSettings): GameState {
   const n = MAP_SIZES[settings.size]
   const cols = Math.ceil(n / TUNING.areaSize)
   const s: GameState = {
-    formatVersion: 1,
+    formatVersion: 2,
     tick: 0,
-    settings: { ...settings },
+    settings: { ...settings, rules: { ...defaultRules(), ...settings.rules } },
     rng: createRng(hashString(settings.seed)),
     map: {
       w: n, h: n,
@@ -42,9 +49,13 @@ export function newGame(settings: WorldSettings): GameState {
     entities: {},
     coins: 0,
     charm: 0,
-    // "Start with everything unlocked": all land (claimStartingLand), every building and every job.
-    unlockedJobs: settings.everythingUnlocked ? (['chopper', 'planter', 'courier', 'stallKeeper'] satisfies JobKind[]) : [],
-    unlockedBuildings: (Object.keys(BUILDINGS) as BuildingType[]).filter((b) => settings.everythingUnlocked || BUILDINGS[b].unlock === 'start'),
+    vacancies: [],
+    deliveries: [],
+    nextJobId: 1,
+    town: { squareId: null, roadEntry: null },
+    // "Start with everything unlocked": all land (claimStartingLand) and every building that can be built.
+    unlockedBuildings: (Object.keys(BUILDINGS) as BuildingType[]).filter((b) =>
+      BUILDINGS[b].unlock !== 'never' && (settings.everythingUnlocked || BUILDINGS[b].unlock === 'start')),
     notebook: { completed: {}, claimed: {}, stats: {} },
     nextRequestId: 1,
     residentsArrived: 0,

@@ -1,6 +1,7 @@
 // Sawmill (logs -> planks + sawdust) and carpentry bench (planks -> decorations) (wood-production spec).
 import { on } from '../commands'
-import { demonstrate, stat } from '../hooks'
+import { isWorked, staffOnDuty } from '../duty'
+import { stat } from '../hooks'
 import { addItem, countItem, removeItem, spaceFor } from '../inventory'
 import type { SimContext } from '../sim'
 import { system } from '../systems'
@@ -33,7 +34,6 @@ onInteractBuilding('sawmill', (s, p, b, ctx) => {
   if (fed > 0) {
     removeItem(p.backpack, 'log', fed)
     stat(s, 'logsSawn', fed)
-    demonstrate(s, 'courier', b.x + b.w / 2, b.z + b.d / 2, ctx)
   }
   const got = collectPlanks(b, p.backpack)
   if (got > 0) p.carried = 'plank'
@@ -48,8 +48,8 @@ onInteractBuilding('sawmill', (s, p, b, ctx) => {
   ctx.emit(fed > 0 ? { type: 'sawmillLoaded', logs: fed, x: cx, z: cz } : { type: 'deliver', x: cx, z: cz })
 })
 
-// Sawmills process one log at a time. Planks wait for collection; sawdust drops into a bin and
-// never blocks production.
+// Sawmills process one log at a time, but only while worked: a sawyer on duty or a player in
+// reach (wood-production spec). Planks wait for collection; sawdust never blocks production.
 system(50, (s) => {
   for (const e of Object.values(s.entities)) {
     if (e.kind !== 'building' || e.type !== 'sawmill') continue
@@ -58,12 +58,15 @@ system(50, (s) => {
       continue
     }
     if (e.planksOut + TUNING.planksPerLog > TUNING.sawmillOutputCap) continue // output full: wait
+    if (!isWorked(s, e)) continue // paused, keeping its progress
+    for (const r of staffOnDuty(s, e)) r.acting = 2 // sawyers visibly at work
     e.progress++
     if (e.progress >= TUNING.sawmillTicksPerLog) {
       e.progress = 0
       e.logsIn--
       e.planksOut += TUNING.planksPerLog
       e.sawdust += TUNING.sawdustPerLog
+      e.today += TUNING.planksPerLog
       stat(s, 'planksMade', TUNING.planksPerLog)
     }
   }

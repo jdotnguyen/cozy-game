@@ -6,6 +6,8 @@ import { useRef, useState } from 'react'
 import type * as THREE from 'three'
 import { useSession } from '../game/hooks'
 import { currentHint, holdingChanges, type Hint } from '../game/hints'
+import type { WorkplaceInfo } from '../game/workplaceInfo'
+import { StaffBadge } from '../ui/StaffBadge'
 import type { GameState, ItemKind } from '../sim'
 import { entityCenter } from '../sim/world'
 import { itemIcon } from '../ui/icons'
@@ -83,6 +85,20 @@ export function ItemPopups() {
 // ---------------------------------------------------------------------------------------------
 // Interaction hint card
 
+/** Staff, vacancies and today's figure for a workplace (workplaces spec, Business card). */
+function BusinessCard({ info }: { info: WorkplaceInfo }) {
+  return (
+    <div className="business">
+      <div className="staff-row">
+        {info.staff.map((r) => <StaffBadge key={r.id} name={r.name} character={r.character} />)}
+        {Array.from({ length: info.openVacancies }, (_, i) => <span key={`v${i}`} className="vacancy" title="Open vacancy">?</span>)}
+      </div>
+      <div className="figure">Today: {info.today} {info.figure}</div>
+      {info.problem && <div className="problem">{info.problem}</div>}
+    </div>
+  )
+}
+
 export function InteractHint() {
   const session = useSession()
   const group = useRef<THREE.Group>(null)
@@ -122,6 +138,7 @@ export function InteractHint() {
               </div>
             ))}
             {h.status && <div className="status">{h.status}</div>}
+            {h.workplace && <BusinessCard info={h.workplace} />}
           </div>
         </Html>
       )}

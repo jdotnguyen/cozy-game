@@ -1,6 +1,7 @@
 // Coins, the market stall and the request board (economy and request-board specs).
 import { on } from '../commands'
-import { demonstrate, stat } from '../hooks'
+import { staffOnDuty } from '../duty'
+import { stat } from '../hooks'
 import { countItem, removeItem } from '../inventory'
 import { nextInt, pick } from '../rng'
 import type { SimContext } from '../sim'
@@ -23,50 +24,57 @@ export function earn(s: GameState, amount: number, x: number, z: number, ctx: Si
   ctx.emit({ type: 'coins', amount, x, z })
 }
 
-/** Sell `qty` of `item` at a stall instantly. */
+/** Sell `qty` of `item` at a stall instantly. The coins count as the stall's takings. */
 export function sellAt(s: GameState, stall: BuildingEntity, item: ItemKind, qty: number, ctx: SimContext): number {
   const price = priceOf(item)
   if (price === null || qty <= 0) return 0
   const coins = price * qty
   earn(s, coins, stall.x + stall.w / 2, stall.z + stall.d / 2, ctx)
+  stall.today += coins
   stat(s, `sold:${item}`, qty)
   return coins
 }
 
-/** What E sells: the active slot if sellable, otherwise the first raw/processed good (never decorations by accident). */
+/** What E sells: the highlighted slot, or else the item most recently picked up (economy spec). */
 export function itemToSell(p: Player): ItemKind | null {
   const active = p.backpack[p.activeSlot]
   if (active && priceOf(active.item) !== null) return active.item
-  for (const item of ['plank', 'log', 'stone'] as ItemKind[]) if (countItem(p.backpack, item) > 0) return item
+  if ((!active || priceOf(active.item) === null) && p.carried && priceOf(p.carried) !== null && countItem(p.backpack, p.carried) > 0) return p.carried
   return null
 }
 
 onInteractBuilding('marketStall', (s, p, b, ctx) => {
   const item = itemToSell(p)
-  if (!item) return 'Nothing to sell: bring logs, planks or crafted goods'
+  if (!item) return 'Pick something to sell with 1–8'
   const qty = countItem(p.backpack, item)
   removeItem(p.backpack, item, qty)
   sellAt(s, b, item, qty, ctx)
   if (p.carried === item) p.carried = p.backpack.find(Boolean)?.item ?? null
   startActing(p, 6)
-  demonstrate(s, 'stallKeeper', b.x + b.w / 2, b.z + b.d / 2, ctx)
 })
 
-/** A staffed stall sells the stock couriers bring, one stack per action. */
+/** A stall with its keeper on duty sells its ticked stock, one stack per action (economy spec). */
 system(55, (s, ctx) => {
   if (s.tick % TUNING.workerActionTicks !== 0) return
   for (const e of Object.values(s.entities)) {
-    if (e.kind !== 'building' || e.type !== 'marketStall' || !e.keeperId) continue
-    const keeper = s.entities[e.keeperId]
-    if (!keeper || keeper.kind !== 'resident' || keeper.job?.kind !== 'stallKeeper') continue
-    if (distanceToEntity(e, keeper.x, keeper.z) > 1.6) continue // keeper must be at the stall
-    const i = e.storage.findIndex((st) => st && priceOf(st.item) !== null)
+    if (e.kind !== 'building' || e.type !== 'marketStall') continue
+    const keeper = staffOnDuty(s, e)[0]
+    if (!keeper) continue
+    const i = e.storage.findIndex((st) => st && e.sells.includes(st.item) && priceOf(st.item) !== null)
     const st = i >= 0 ? e.storage[i] : null
     if (!st) continue
     e.storage[i] = null
     sellAt(s, e, st.item, st.qty, ctx)
     keeper.actionsToday++
+    keeper.acting = 6
   }
+})
+
+on('setStallItems', (s, cmd) => {
+  const b = s.entities[cmd.stallId]
+  if (!b || b.kind !== 'building' || b.type !== 'marketStall') return 'That is not a market stall'
+  if (!Array.isArray(cmd.items) || cmd.items.some((item) => !(item in ITEMS) || priceOf(item) === null)) return 'The stall can only sell sellable goods'
+  b.sells = [...new Set(cmd.items)]
 })
 
 // ---------------------------------------------------------------------------------------------

@@ -4,13 +4,14 @@ import { useRef, useState } from 'react'
 import type { ModelId } from '../assets/manifest'
 import { jsonEqual, useSession, useSimSelector } from '../game/hooks'
 import type { ResidentEntity } from '../sim'
-import { blockedReason, JOB_NAMES } from '../sim/features/workers'
+import { blockedReason, ROLE_NAMES } from '../sim/features/workers'
+import { roleOf } from '../sim/features/workplaces'
 import { AnimatedCharacter } from './Character'
 
-/** Floating bubble above a resident: offers, blocked indicator, or quirk flourish. */
+/** Floating bubble above a resident: blocked indicator, quirk flourish, or their name and role nearby. */
 function ResidentBubble({ id }: { id: string }) {
   const session = useSession()
-  const [view, setView] = useState<{ kind: 'offer' | 'blocked' | 'hum' | 'name' | null; text: string }>({ kind: null, text: '' })
+  const [view, setView] = useState<{ kind: 'blocked' | 'hum' | 'name' | null; text: string }>({ kind: null, text: '' })
   const tick = useRef(0)
   useFrame(() => {
     if (++tick.current % 6) return
@@ -19,17 +20,18 @@ function ResidentBubble({ id }: { id: string }) {
     if (!r) return
     const p = s.players[session.playerId]
     const near = !!p && Math.hypot(p.x - r.x, p.z - r.z) < 4
+    const w = r.workplaceId ? s.entities[r.workplaceId] : undefined
+    const role = w?.kind === 'building' ? roleOf(w) : null
     let next: typeof view = { kind: null, text: '' }
-    if (r.offer) next = { kind: 'offer', text: `I can do that! Make me a ${JOB_NAMES[r.offer].toLowerCase()} (E)` }
+    if (r.atHome) next = { kind: null, text: '' }
     else if (blockedReason(r)) next = { kind: 'blocked', text: blockedReason(r) as string }
-    else if (r.quirk === 'hummer' && r.job && r.task.t !== 'idle') next = { kind: 'hum', text: '♪' }
-    else if (near) next = { kind: 'name', text: r.job ? `${r.name} · ${JOB_NAMES[r.job.kind]}` : r.name }
+    else if (r.quirk === 'hummer' && role && r.task.t !== 'idle') next = { kind: 'hum', text: '♪' }
+    else if (near) next = { kind: 'name', text: role ? `${r.name} · ${ROLE_NAMES[role]}` : r.name }
     if (next.kind !== view.kind || next.text !== view.text) setView(next)
   })
   if (!view.kind) return null
   return (
     <Html position={[0, 1.75, 0]} zIndexRange={[15, 0]} style={{ pointerEvents: 'none' }}>
-      {view.kind === 'offer' && <div className="bubble">💡 {view.text}</div>}
       {view.kind === 'blocked' && (
         <div className="bubble" title={view.text}>
           … <span style={{ fontWeight: 600, fontSize: 11 }}>{view.text}</span>
@@ -49,7 +51,7 @@ function Resident({ id, model, onHead }: { id: string; model: ModelId; onHead: b
       onHead={onHead}
       read={(s) => {
         const r = s.entities[id]
-        if (!r || r.kind !== 'resident') return null
+        if (!r || r.kind !== 'resident' || r.atHome) return null // indoors at night
         const p = s.players[session.playerId]
         const near = !!p && Math.hypot(p.x - r.x, p.z - r.z) < 3
         return {

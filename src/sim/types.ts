@@ -1,15 +1,15 @@
 // Game state and command types. State is plain JSON-serialisable data (design.md, Decision 2).
 import type { RngState } from './rng'
-import type { ItemKind, JobKind } from './tuning'
+import type { ItemKind, WorkRole } from './tuning'
 
-export type { ItemKind, JobKind }
+export type { ItemKind, WorkRole }
 export type EntityId = string
 export type PlayerId = string
 
 export type MapSize = 'small' | 'medium' | 'large'
 
 export const Terrain = { Grass: 0, Sand: 1, Water: 2, Meadow: 3 } as const
-export const Floor = { None: 0, Path: 1, Flowerbed: 2 } as const
+export const Floor = { None: 0, Path: 1, Flowerbed: 2, Road: 3 } as const
 
 export type BuildingType =
   | 'sawmill'
@@ -23,6 +23,10 @@ export type BuildingType =
   | 'bench'
   | 'birdhouse'
   | 'fence'
+  | 'foresterHut'
+  | 'courierPost'
+  | 'townhouse'
+  | 'townSquare'
 
 /** 0..3 quarter turns clockwise. */
 export type Rotation = 0 | 1 | 2 | 3
@@ -42,6 +46,15 @@ export interface WorldSettings {
   notebookHidden: boolean
   playerCharacter: string
   townName: string
+  /** "This town" settings (settings spec), changed through setTownSetting. */
+  rules: TownRules
+}
+
+export interface TownRules {
+  /** Seconds a delivery from a workplace waits for a courier before its own staff carry it. */
+  courierFallbackSecs: number
+  /** Workers the town placed move to where demand is at the start of each workday. */
+  morningRebalance: boolean
 }
 
 export interface Player {
@@ -117,9 +130,21 @@ export interface BuildingEntity {
   progress: number
   /** Carpentry: item being crafted for a player. */
   craft: { item: 'bench' | 'birdhouse' | 'fence'; remaining: number; playerId: PlayerId } | null
-  /** Cottage: resident living here. Market stall: assigned keeper. */
-  residentId: EntityId | null
-  keeperId: EntityId | null
+  /** Homes (cottage, townhouse): residents living here. */
+  homeOf: EntityId[]
+  /** Workplaces: residents working here, in hiring order. */
+  staff: EntityId[]
+  /** Workplaces: most staff the player allows (0..slots). */
+  staffLimit: number
+  /** Workplaces: smoothed workload (workplaces spec, Demand). */
+  workload: number
+  /** Forester's hut: its output store (logs and saplings). */
+  out: Slots
+  /** Market stall: the items it sells on its own. */
+  sells: ItemKind[]
+  /** Workplaces: today's figure (trees felled, planks sawn, coins taken, deliveries made) and yesterday's. */
+  today: number
+  yesterday: number
   /** Request board: its open requests. */
   requests: Request[]
   requestRefill: number
@@ -143,17 +168,6 @@ export interface BlueprintEntity {
 
 export type Quirk = 'hummer' | 'waver' | 'napper' | 'headCarrier'
 
-export interface Job {
-  kind: JobKind
-  /** chopper/planter: painted tile indices. */
-  area: number[]
-  /** courier: source and destination entity ids. */
-  from: EntityId | null
-  to: EntityId | null
-  /** stallKeeper: the stall. */
-  stallId: EntityId | null
-}
-
 export type WorkerAction = 'chop' | 'plant' | 'pickup' | 'deliver'
 
 export type WorkerTask =
@@ -163,6 +177,8 @@ export type WorkerTask =
   | { t: 'walk'; path: number[]; step: number; goals: number[]; nav: number; then: WorkerTask }
   | { t: 'act'; targetId: EntityId | null; tile: number; ticks: number; action: WorkerAction }
   | { t: 'nap'; ticks: number }
+  /** Indoors at home until the next workday. */
+  | { t: 'home' }
 
 export interface ResidentEntity {
   id: EntityId
@@ -174,10 +190,18 @@ export interface ResidentEntity {
   x: number
   z: number
   facing: number
-  job: Job | null
-  /** Job this resident is offering to take over ("I can do that!"). */
-  offer: JobKind | null
-  demos: Partial<Record<JobKind, number>>
+  /** Where this resident works, or null when jobless. */
+  workplaceId: EntityId | null
+  /** Placed by the player: never moved by morning rebalancing. */
+  pinned: boolean
+  /** Tick hired at the current workplace. */
+  hiredAt: number
+  /** Tick this resident last became jobless (orders who fills the next vacancy). */
+  joblessSince: number
+  /** The delivery this resident has claimed, if any. */
+  deliveryId: string | null
+  /** Indoors at home (night). */
+  atHome: boolean
   carrying: Slot | null
   task: WorkerTask
   /** Work actions done today (for the output budget). */
@@ -186,6 +210,8 @@ export interface ResidentEntity {
   nappedToday: boolean
   moving: boolean
   acting: number
+  /** Removed from this workplace by the player: not re-hired there until the next morning. */
+  quitFrom?: EntityId
 }
 
 export type Entity = TreeEntity | RockEntity | PileEntity | BuildingEntity | BlueprintEntity | ResidentEntity
@@ -197,6 +223,30 @@ export interface Request {
   reward: number
 }
 
+/** A workplace asking for one more worker (workplaces spec). Filled vacancies are staff. */
+export interface Vacancy {
+  id: string
+  workplaceId: EntityId
+  /** Tick posted: the queue is oldest first. */
+  posted: number
+}
+
+/** One trip's worth of goods to move (deliveries spec). */
+export interface Delivery {
+  /** Nobody could reach it: couriers skip it until this tick, so it can't block the queue. */
+  stuckUntil?: number
+  id: string
+  item: ItemKind
+  /** At most one carry. */
+  qty: number
+  /** Supply jobs: null, the source is chosen at claim. Store jobs: the workplace whose output is stored. */
+  from: EntityId | null
+  /** Supply jobs: the building that needs it. Store jobs: null, a storage is chosen at claim. */
+  to: EntityId | null
+  posted: number
+  claim: { by: EntityId; from: EntityId; to: EntityId; picked: boolean } | null
+}
+
 export interface NotebookState {
   /** Goal id -> completed (true) */
   completed: Record<string, boolean>
@@ -206,7 +256,7 @@ export interface NotebookState {
 }
 
 export interface GameState {
-  formatVersion: 1
+  formatVersion: 2
   tick: number
   settings: WorldSettings
   rng: RngState
@@ -232,7 +282,13 @@ export interface GameState {
   entities: Record<EntityId, Entity>
   coins: number
   charm: number
-  unlockedJobs: JobKind[]
+  /** Open vacancies, oldest first. */
+  vacancies: Vacancy[]
+  /** The town delivery queue, oldest first. */
+  deliveries: Delivery[]
+  nextJobId: number
+  /** The Town Square and where the road meets the map edge (tile index; null when there is no road). */
+  town: { squareId: EntityId | null; roadEntry: number | null }
   /** Buildings the player has unlocked in the build menu. */
   unlockedBuildings: BuildingType[]
   notebook: NotebookState
@@ -255,18 +311,18 @@ export type Command =
   | { type: 'cancelBlueprint'; playerId: PlayerId; id: EntityId }
   | { type: 'moveBuilding'; playerId: PlayerId; id: EntityId; x: number; z: number; rot: Rotation }
   | { type: 'pickUpBuilding'; playerId: PlayerId; id: EntityId }
-  | { type: 'paintFloor'; playerId: PlayerId; floor: 'path' | 'flowerbed' | 'none'; tiles: number[] }
+  | { type: 'paintFloor'; playerId: PlayerId; floor: 'path' | 'flowerbed' | 'road' | 'none'; tiles: number[] }
   | { type: 'buyArea'; playerId: PlayerId; area: number }
   | { type: 'storageTransfer'; playerId: PlayerId; id: EntityId; item: ItemKind; qty: number; dir: 'in' | 'out' }
   | { type: 'craft'; playerId: PlayerId; benchId: EntityId; item: 'bench' | 'birdhouse' | 'fence' }
   | { type: 'fulfilRequest'; playerId: PlayerId; boardId: EntityId; requestId: number }
-  | { type: 'acceptOffer'; playerId: PlayerId; residentId: EntityId }
-  | { type: 'declineOffer'; playerId: PlayerId; residentId: EntityId }
-  | { type: 'assignJob'; playerId: PlayerId; residentId: EntityId; job: JobKind }
-  | { type: 'unassignJob'; playerId: PlayerId; residentId: EntityId }
-  | { type: 'setWorkArea'; playerId: PlayerId; residentId: EntityId; tiles: number[] }
-  | { type: 'setCourierRoute'; playerId: PlayerId; residentId: EntityId; from: EntityId; to: EntityId }
-  | { type: 'setStall'; playerId: PlayerId; residentId: EntityId; stallId: EntityId }
+  | { type: 'assignWorker'; playerId: PlayerId; residentId: EntityId; workplaceId: EntityId }
+  | { type: 'removeWorker'; playerId: PlayerId; residentId: EntityId }
+  | { type: 'setPinned'; playerId: PlayerId; residentId: EntityId; pinned: boolean }
+  | { type: 'setStaffLimit'; playerId: PlayerId; workplaceId: EntityId; limit: number }
+  | { type: 'setStallItems'; playerId: PlayerId; stallId: EntityId; items: ItemKind[] }
+  | { type: 'cancelDelivery'; playerId: PlayerId; deliveryId: string }
+  | { type: 'setTownSetting'; playerId: PlayerId; key: string; value: number | boolean }
   | { type: 'claimGoal'; playerId: PlayerId; goalId: string }
   | { type: 'setNotebookHidden'; playerId: PlayerId; hidden: boolean }
 
@@ -290,8 +346,7 @@ export type SimEvent =
   | { type: 'coins'; amount: number; x: number; z: number }
   | { type: 'crafted'; item: ItemKind; playerId: PlayerId }
   | { type: 'residentArrived'; id: EntityId; name: string }
-  | { type: 'offer'; residentId: EntityId; job: JobKind }
-  | { type: 'jobAssigned'; residentId: EntityId; job: JobKind }
+  | { type: 'hired'; residentId: EntityId; workplaceId: EntityId }
   | { type: 'requestFulfilled'; reward: number }
   | { type: 'areaBought'; area: number }
   | { type: 'goalCompleted'; goalId: string }

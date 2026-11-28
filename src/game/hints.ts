@@ -4,10 +4,12 @@ import { BUILDINGS } from '../sim/buildings'
 import { remainingNeeds } from '../sim/features/building'
 import { itemToSell, priceOf } from '../sim/features/economy'
 import { findInteractTarget } from '../sim/features/interact'
-import { JOB_NAMES } from '../sim/features/workers'
+import { ROLE_NAMES } from '../sim/features/workers'
+import { roleOf } from '../sim/features/workplaces'
 import { countItem } from '../sim/inventory'
 import { ITEMS, TUNING } from '../sim/tuning'
 import type { Entity, GameState, ItemKind, Player } from '../sim/types'
+import { workplaceInfo, type WorkplaceInfo } from './workplaceInfo'
 
 export interface HintAction {
   key: string
@@ -21,7 +23,11 @@ export interface Hint {
   actions: HintAction[]
   /** Current state, e.g. "Sawing: 4 logs left". */
   status?: string
+  /** Business card for workplaces (workplaces spec). */
+  workplace?: WorkplaceInfo
 }
+
+const MANAGE: HintAction = { key: 'F', text: 'Manage' }
 
 const plural = (n: number, item: ItemKind) => `${n} ${ITEMS[item].name.toLowerCase()}${n === 1 ? '' : 's'}`
 
@@ -40,9 +46,11 @@ export function hintFor(s: GameState, p: Player, target: Entity | null): Hint | 
     }
     case 'pile':
       return { title: plural(target.qty, target.item), actions: [{ key: 'E', text: 'Pick up' }] }
-    case 'resident':
-      if (target.offer) return null // the resident's own bubble already says "I can do that! (E)"
-      return { title: target.name, blurb: target.job ? JOB_NAMES[target.job.kind] : 'Looking for work', actions: [{ key: 'E', text: 'Talk and give a job' }] }
+    case 'resident': {
+      const w = target.workplaceId ? s.entities[target.workplaceId] : undefined
+      const role = w?.kind === 'building' ? roleOf(w) : null
+      return { title: target.name, blurb: role ? ROLE_NAMES[role] : 'Looking for work', actions: [{ key: 'E', text: 'Say hello' }] }
+    }
     case 'blueprint': {
       const name = BUILDINGS[target.type].name
       if (target.constructing >= 0) return { title: `${name} (being built)`, actions: [], status: 'Almost there…' }
@@ -56,12 +64,17 @@ export function hintFor(s: GameState, p: Player, target: Entity | null): Hint | 
         status: `Needs ${list}`,
       }
     }
-    case 'building':
-      return buildingHint(s, p, target)
+    case 'building': {
+      const h = buildingHint(s, p, target)
+      const workplace = workplaceInfo(s, target.id)
+      if (!workplace) return h
+      const base = h ?? { title: workplace.name, actions: [] }
+      return { ...base, workplace, actions: [...base.actions, MANAGE] }
+    }
   }
 }
 
-function buildingHint(_s: GameState, p: Player, b: Extract<Entity, { kind: 'building' }>): Hint | null {
+function buildingHint(s: GameState, p: Player, b: Extract<Entity, { kind: 'building' }>): Hint | null {
   const name = BUILDINGS[b.type].name
   switch (b.type) {
     case 'sawmill': {
@@ -83,9 +96,19 @@ function buildingHint(_s: GameState, p: Player, b: Extract<Entity, { kind: 'buil
         actions: [{ key: 'E', text: 'Choose what to craft' }],
         status: b.craft ? `Making a ${ITEMS[b.craft.item].name.toLowerCase()}…` : undefined,
       }
+    case 'foresterHut': {
+      const saplings = countItem(p.backpack, 'sapling')
+      const logs = countItem(b.out, 'log')
+      return {
+        title: name, blurb: 'Foresters fell and replant trees nearby',
+        actions: saplings ? [{ key: 'E', text: `Hand in ${plural(saplings, 'sapling')}` }] : logs ? [{ key: 'E', text: `Take ${plural(logs, 'log')}` }] : [],
+      }
+    }
+    case 'courierPost':
+      return { title: name, blurb: 'Couriers carry goods wherever the town needs them', actions: [], status: `${s.deliveries.length} deliver${s.deliveries.length === 1 ? 'y' : 'ies'} queued` }
     case 'marketStall': {
       const item = itemToSell(p)
-      if (!item) return { title: name, blurb: 'Sells goods for coins straight away', actions: [], status: 'Bring logs, planks, stone or crafted goods' }
+      if (!item) return { title: name, blurb: 'Sells goods for coins straight away', actions: [{ key: '1–8', text: 'Pick something to sell' }] }
       const qty = countItem(p.backpack, item)
       return {
         title: name, blurb: 'Sells goods for coins straight away',

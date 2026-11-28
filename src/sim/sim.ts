@@ -12,6 +12,8 @@ export interface Sim {
   submit(cmd: Command): void
   /** Advance one fixed tick. */
   tick(): void
+  /** Apply queued commands now without advancing time (used while paused, e.g. from Settings). */
+  flush(): void
   getState(): GameState
   /** Called after every tick. Returns an unsubscribe function. */
   subscribe(listener: () => void): () => void
@@ -24,19 +26,27 @@ export function createSim(state: GameState): Sim {
   const listeners = new Set<() => void>()
   let events: SimEvent[] = []
   const ctx: SimContext = { emit: (e) => events.push(e) }
+  const applyQueued = () => {
+    const cmds = queue.splice(0, queue.length)
+    for (const cmd of cmds) {
+      const reason = applyCommand(state, cmd, ctx)
+      if (reason) ctx.emit({ type: 'rejected', playerId: cmd.playerId, command: cmd.type, reason })
+    }
+  }
 
   return {
     submit(cmd) {
       queue.push(cmd)
     },
     tick() {
-      const cmds = queue.splice(0, queue.length)
-      for (const cmd of cmds) {
-        const reason = applyCommand(state, cmd, ctx)
-        if (reason) ctx.emit({ type: 'rejected', playerId: cmd.playerId, command: cmd.type, reason })
-      }
+      applyQueued()
       runSystems(state, ctx)
       state.tick++
+      for (const l of listeners) l()
+    },
+    flush() {
+      if (!queue.length) return
+      applyQueued()
       for (const l of listeners) l()
     },
     getState() {

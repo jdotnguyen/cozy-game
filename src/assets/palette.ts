@@ -11,6 +11,7 @@ export const PALETTE = {
   shallowWater: '#8fdcef',
   deepWater: '#4fb3df',
   path: '#d9b98a',
+  road: '#cdbfa6',
   leafGreen: '#4fbf6b',
   leafDark: '#3c9f5e',
   leafFall: '#f2913d',

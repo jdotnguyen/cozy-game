@@ -1,5 +1,6 @@
 // Keyboard input -> commands. WASD (and arrows) move relative to the screen, E interacts
-// (repeating while held), B toggles build mode, 1-8 select a backpack slot, X drops the active stack.
+// (repeating while held), B toggles build mode, F manages the workplace in reach, J toggles the jobs
+// board, 1-8 select a backpack slot, X drops the active stack.
 import { useEffect } from 'react'
 import type { Session } from './session'
 
@@ -15,6 +16,8 @@ export interface KeyHandlers {
   onRotate(): void
   onEscape(): void
   onNotebook(): void
+  onManage(): void
+  onJobs(): void
 }
 
 export function useKeyboard(session: Session, h: KeyHandlers): void {
@@ -65,7 +68,7 @@ export function useKeyboard(session: Session, h: KeyHandlers): void {
       switch (e.code) {
         case 'KeyE':
           session.send({ type: 'interact' })
-          if (eTimer === null) eTimer = window.setInterval(() => session.send({ type: 'interact' }), 380)
+          if (eTimer === null) eTimer = window.setInterval(() => { if (!session.ui.paused) session.send({ type: 'interact' }) }, 380)
           break
         case 'KeyB':
           h.onBuild()
@@ -75,6 +78,12 @@ export function useKeyboard(session: Session, h: KeyHandlers): void {
           break
         case 'KeyN':
           h.onNotebook()
+          break
+        case 'KeyF':
+          h.onManage()
+          break
+        case 'KeyJ':
+          h.onJobs()
           break
         case 'KeyX': {
           const p = session.state().players[session.playerId]

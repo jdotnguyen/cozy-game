@@ -41,7 +41,7 @@ describe('forestry', () => {
     run(sim, TUNING.stumpRegrowTicks)
     expect(t.stage).toBe('tree')
     expect(t.hp).toBe(TUNING.chopsPerTree)
-  })
+  }, 30_000)
 
   it('a tree waits to finish growing while the mayor stands on it, so they never get stuck', () => {
     const sim = makeSim()

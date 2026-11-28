@@ -1,11 +1,15 @@
 import { useFrame } from '@react-three/fiber'
 import type { ReactNode } from 'react'
 import { jsonEqual, useSession, useSimSelector, useUi } from '../game/hooks'
-import { setMode } from '../game/modes'
-import { ITEMS, TUNING, type BuildingEntity, type Entity, type ItemKind, type JobKind, type ResidentEntity } from '../sim'
+import { joblessResidents, workplaceInfo } from '../game/workplaceInfo'
+import { ITEMS, TUNING, type BuildingEntity, type Entity, type ItemKind, type ResidentEntity } from '../sim'
 import { BUILDINGS } from '../sim/buildings'
+import { priceOf } from '../sim/features/economy'
 import { PANEL_REACH } from '../sim/features/storage'
-import { JOB_NAMES, QUIRK_TEXT, residentStatus } from '../sim/features/workers'
+import { QUIRK_TEXT, residentStatus, ROLE_NAMES } from '../sim/features/workers'
+import { roleOf } from '../sim/features/workplaces'
+import { StaffBadge } from '../ui/StaffBadge'
+import { RadiusRing } from './BuildTools'
 import { countItem } from '../sim/inventory'
 import { distanceToEntity, entityCenter } from '../sim/world'
 import { itemIcon } from '../ui/icons'
@@ -33,7 +37,7 @@ function PanelFor({ id }: { id: string }) {
     const e = s.entities[id]
     if (!e) return null
     const [x, z] = entityCenter(e)
-    const h = e.kind === 'resident' ? 1.9 : e.kind === 'building' && e.type === 'cottage' ? 2.4 : 1.9
+    const h = e.kind === 'resident' ? 1.9 : e.kind === 'building' && (e.type === 'cottage' || e.type === 'townhouse') ? 2.4 : 1.9
     return [x, h, z] as [number, number, number]
   }, jsonEqual)
   const kind = useSimSelector((s) => {
@@ -42,11 +46,18 @@ function PanelFor({ id }: { id: string }) {
   })
   if (!pos || !kind) return null
   return (
-    <WorldHtml position={pos} zIndexRange={[30, 0]}>
-      <div className="world-label" onPointerDown={(e) => e.stopPropagation()}>
-        <PanelBody id={id} kind={kind} />
-      </div>
-    </WorldHtml>
+    <>
+      <WorldHtml position={pos} zIndexRange={[30, 0]}>
+        <div className="world-label" onPointerDown={(e) => e.stopPropagation()}>
+          <PanelBody id={id} kind={kind} />
+        </div>
+      </WorldHtml>
+      {kind === 'foresterHut' && (
+        <group position={[pos[0], 0, pos[2]]}>
+          <RadiusRing color="#f4d6a8" />
+        </group>
+      )}
+    </>
   )
 }
 
@@ -73,10 +84,12 @@ function PanelBody({ id, kind }: { id: string; kind: string }) {
     case 'resident': return <ResidentPanel id={id} />
     case 'crate':
     case 'storageShed': return <StoragePanel id={id} />
-    case 'sawmill': return <SawmillPanel id={id} />
+    case 'sawmill':
+    case 'marketStall':
+    case 'foresterHut':
+    case 'courierPost': return <WorkplacePanel id={id} kind={kind} />
     case 'carpentryBench': return <CarpentryPanel id={id} />
     case 'requestBoard': return <BoardPanel id={id} />
-    case 'marketStall': return <StallPanel id={id} />
     default: return <SimplePanel id={id} />
   }
 }
@@ -123,19 +136,92 @@ function StoragePanel({ id }: { id: string }) {
   )
 }
 
-function SawmillPanel({ id }: { id: string }) {
+/** Workplace details shown in its Manage panel, above the staff controls. */
+function WorkplaceDetails({ id, kind }: { id: string; kind: string }) {
+  const session = useSession()
   const b = useEntity<BuildingEntity>(id)
   if (!b) return null
-  return (
-    <>
-      <Title>Sawmill</Title>
+  if (kind === 'sawmill') {
+    return (
       <div className="items">
         <span>{itemIcon('log')} {b.logsIn} waiting</span>
         <span>{itemIcon('plank')} {b.planksOut} ready</span>
-        <span>{itemIcon('sawdust')} {b.sawdust} sawdust in the bin</span>
+        <span>{itemIcon('sawdust')} {b.sawdust} sawdust</span>
       </div>
-      <div style={{ fontSize: 12, marginTop: 4 }}>E: drop off logs and collect planks</div>
-    </>
+    )
+  }
+  if (kind === 'foresterHut') {
+    const held = b.out.filter(Boolean) as { item: ItemKind; qty: number }[]
+    return <div className="items">{held.length ? held.map((sl, i) => <span key={i}>{itemIcon(sl.item)} {sl.qty}</span>) : <span className="muted">Store empty</span>}</div>
+  }
+  if (kind === 'marketStall') {
+    const sellable = (Object.keys(ITEMS) as ItemKind[]).filter((item) => priceOf(item) !== null)
+    const stock = b.storage.filter(Boolean) as { item: ItemKind; qty: number }[]
+    const toggle = (item: ItemKind, on: boolean) => {
+      const items = on ? [...b.sells, item] : b.sells.filter((x) => x !== item)
+      session.send({ type: 'setStallItems', stallId: id, items })
+    }
+    return (
+      <>
+        {stock.length > 0 && <div className="items">{stock.map((sl, i) => <span key={i}>{itemIcon(sl.item)} {sl.qty}</span>)}</div>}
+        <div className="muted">Sells on its own:</div>
+        <div className="ticks">
+          {sellable.map((item) => (
+            <label key={item} className="check">
+              <input type="checkbox" checked={b.sells.includes(item)} onChange={(e) => toggle(item, e.target.checked)} />
+              {itemIcon(item)} {ITEMS[item].name}
+            </label>
+          ))}
+        </div>
+      </>
+    )
+  }
+  return null
+}
+
+/** Manage panel: staff, vacancies, staff limit, today and yesterday (workplaces spec). */
+function WorkplacePanel({ id, kind }: { id: string; kind: string }) {
+  const session = useSession()
+  const info = useSimSelector((s) => workplaceInfo(s, id), jsonEqual)
+  const jobless = useSimSelector((s) => joblessResidents(s), jsonEqual)
+  if (!info) return null
+  const full = info.staff.length >= info.limit
+  return (
+    <div className="manage">
+      <Title>{info.name}</Title>
+      <WorkplaceDetails id={id} kind={kind} />
+      <div className="muted" style={{ marginTop: 6 }}>{info.roleName}s · {info.staff.length} of {info.limit} (up to {info.slots})</div>
+      {info.staff.map((r) => (
+        <div key={r.id} className="row-line">
+          <StaffBadge name={r.name} character={r.character} small />
+          <span className="grow">{r.name} <span className="muted">· {r.status}</span></span>
+          <button type="button" title={r.pinned ? 'Pinned: stays here every morning' : 'Pin: keep them here'} onClick={() => session.send({ type: 'setPinned', residentId: r.id, pinned: !r.pinned })}>
+            {r.pinned ? '📌' : 'Pin'}
+          </button>
+          <button type="button" onClick={() => session.send({ type: 'removeWorker', residentId: r.id })}>Remove</button>
+        </div>
+      ))}
+      {info.openVacancies > 0 && <div className="muted">{info.openVacancies} open vacanc{info.openVacancies === 1 ? 'y' : 'ies'}</div>}
+      {!full && jobless.length > 0 && (
+        <div className="row-line">
+          <span className="grow">Assign:</span>
+          {jobless.map((r) => (
+            <button key={r.id} type="button" onClick={() => session.send({ type: 'assignWorker', residentId: r.id, workplaceId: id })}>{r.name}</button>
+          ))}
+        </div>
+      )}
+      <div className="row-line">
+        <span className="grow">Staff limit</span>
+        <button type="button" disabled={info.limit <= 0} onClick={() => session.send({ type: 'setStaffLimit', workplaceId: id, limit: info.limit - 1 })}>−</button>
+        <strong>{info.limit}</strong>
+        <button type="button" disabled={info.limit >= info.slots} onClick={() => session.send({ type: 'setStaffLimit', workplaceId: id, limit: info.limit + 1 })}>+</button>
+      </div>
+      <div className="row-line">
+        <span className="grow">Today: {info.today} {info.figure}</span>
+        <span className="muted">Yesterday: {info.yesterday}</span>
+      </div>
+      {info.problem && <div className="problem">{info.problem}</div>}
+    </div>
   )
 }
 
@@ -193,66 +279,30 @@ function BoardPanel({ id }: { id: string }) {
   )
 }
 
-function StallPanel({ id }: { id: string }) {
-  const b = useEntity<BuildingEntity>(id)
-  const keeper = useSimSelector((s) => (b?.keeperId ? (s.entities[b.keeperId] as ResidentEntity | undefined)?.name ?? null : null))
-  if (!b) return null
-  const stock = b.storage.filter(Boolean) as { item: ItemKind; qty: number }[]
-  return (
-    <>
-      <Title>Market stall</Title>
-      <div>{keeper ? `${keeper} is minding the stall` : 'E: sell what you carry'}</div>
-      {stock.length > 0 && <div className="items">{stock.map((sl, i) => <span key={i}>{itemIcon(sl.item)} {sl.qty}</span>)}</div>}
-    </>
-  )
-}
-
 function ResidentPanel({ id }: { id: string }) {
   const session = useSession()
   const r = useEntity<ResidentEntity>(id)
-  const unlocked = useSimSelector((s) => s.unlockedJobs, jsonEqual)
+  const work = useSimSelector((s) => {
+    const w = r?.workplaceId ? s.entities[r.workplaceId] : undefined
+    if (!w || w.kind !== 'building') return null
+    const role = roleOf(w)
+    return { name: BUILDINGS[w.type].name, role: role ? ROLE_NAMES[role] : '' }
+  }, jsonEqual)
   if (!r) return null
-  const job = r.job
   return (
     <>
       <Title>{r.name}</Title>
-      <div style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{QUIRK_TEXT[r.quirk]}</div>
-      <div style={{ margin: '4px 0' }}>{job ? JOB_NAMES[job.kind] : 'No job yet'} · {residentStatus(r)}</div>
-      {r.offer && (
+      <div className="row-line" style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+        <StaffBadge name={r.name} character={r.character} small />
+        <span style={{ fontSize: 12, color: 'var(--ink-soft)' }}>{QUIRK_TEXT[r.quirk]}</span>
+      </div>
+      <div style={{ margin: '4px 0' }}>
+        {work ? `${work.role} at the ${work.name.toLowerCase()}` : 'Looking for work'}{r.pinned ? ' · 📌' : ''} · {residentStatus(r)}
+      </div>
+      {r.workplaceId && (
         <div className="actions">
-          <button type="button" className="primary" onClick={() => session.send({ type: 'acceptOffer', residentId: id })}>
-            Yes, be our {JOB_NAMES[r.offer].toLowerCase()}!
-          </button>
-          <button type="button" onClick={() => session.send({ type: 'declineOffer', residentId: id })}>
-            Not now
-          </button>
-        </div>
-      )}
-      {!r.offer && (
-        <div className="actions">
-          {(unlocked as JobKind[]).filter((k) => k !== job?.kind).map((k) => (
-            <button key={k} type="button" onClick={() => session.send({ type: 'assignJob', residentId: id, job: k })}>
-              Make {JOB_NAMES[k].toLowerCase()}
-            </button>
-          ))}
-          {unlocked.length === 0 && <span style={{ fontSize: 12 }}>Do a job near {r.name} and they will learn it.</span>}
-        </div>
-      )}
-      {job && (
-        <div className="actions">
-          {(job.kind === 'chopper' || job.kind === 'planter') && (
-            <button type="button" onClick={() => { session.view.areaDraft = [...job.area]; setMode(session, { kind: 'area', residentId: id }) }}>
-              Paint work area
-            </button>
-          )}
-          {job.kind === 'courier' && (
-            <button type="button" onClick={() => setMode(session, { kind: 'route', residentId: id, from: null })}>
-              Set route
-            </button>
-          )}
-          <button type="button" onClick={() => session.send({ type: 'unassignJob', residentId: id })}>
-            Stop working
-          </button>
+          <button type="button" onClick={() => session.send({ type: 'setPinned', residentId: id, pinned: !r.pinned })}>{r.pinned ? 'Unpin' : 'Pin here'}</button>
+          <button type="button" onClick={() => session.send({ type: 'removeWorker', residentId: id })}>Stop working</button>
         </div>
       )}
     </>

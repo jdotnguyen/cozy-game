@@ -57,6 +57,9 @@ const COMPOSITE_ROW: [CompositeId, Vec3][] = [
   ['lamp', [8, 0, 9]],
   ['fenceSection', [4, 0, 10]],
   ['flowerbed', [5, 0, 10]],
+  ['foresterHut', [1.5, 0, 12]],
+  ['courierPost', [4.5, 0, 12]],
+  ['townSquare', [8.5, 0, 17.5]],
 ]
 
 /** One reference row per pack added after the first five, each beside a character for size. */
@@ -88,6 +91,7 @@ const PACK_ROWS: [ModelRef, Vec3][] = [
   ['coaster/stall-toilets', [8.5, 0, 12.5]],
   ['coaster/bench', [19.5, 0, 15]],
   ['houseA', [22, 0, 15]],
+  ['houseTwoStorey', [3, 0, 23]],
   // Furniture Kit (each should sit centred on its tile)
   ['furniture/table', [12, 0, 19]],
   ['furniture/chair', [14, 0, 19]],

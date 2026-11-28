@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { BUILDINGS } from '../buildings'
+import { BUILD_MENU, BUILDINGS } from '../buildings'
+import { townSquare } from '../square'
 import { makeBuilding } from '../construct'
 import { countItem } from '../inventory'
-import { exec, makeSim, P, player, rejection, run } from '../testing'
+import { exec, makeSim, P, player, rejection, run, addResident } from '../testing'
 import { Floor, Terrain, type BlueprintEntity, type BuildingEntity, type GameState, type PileEntity } from '../types'
 import { TUNING } from '../tuning'
-import { tileIndex } from '../world'
-import { placementProblem, remainingNeeds } from './building'
+import { isWalkable, tileIndex } from '../world'
+import { placementProblem, remainingNeeds, ROAD_ENTRY_NOTICE } from './building'
 
 /** A free owned spot a few tiles from the player. */
 function spot(s: GameState): [number, number] {
@@ -38,6 +39,15 @@ describe('placement', () => {
     // occupied
     makeBuilding(s, 'crate', x + 1, z + 1)
     expect(placementProblem(s, 'sawmill', x, z, 0)).toMatch(/in the way/)
+  })
+
+  it('residents indoors for the night do not block building', () => {
+    const s = makeSim().getState()
+    const [x, z] = spot(s)
+    const r = addResident(s, x + 0.5, z + 0.5)
+    expect(placementProblem(s, 'sawmill', x, z, 0)).toMatch(/standing there/)
+    r.atHome = true
+    expect(placementProblem(s, 'sawmill', x, z, 0)).toBeNull()
   })
 
   it('rotation swaps the footprint and is applied when placed', () => {
@@ -186,6 +196,61 @@ describe('painting floors', () => {
   })
 })
 
+describe('the road and the Town Square', () => {
+  it('road tiles cost and refund like paths; rerouting refunds the removed and charges the new', () => {
+    const sim = makeSim()
+    const s = sim.getState()
+    const p = player(s)
+    p.backpack[0] = { item: 'stone', qty: 10 }
+    const [x, z] = spot(s)
+    const old = [0, 1, 2].map((i) => tileIndex(s, x + i, z - 3))
+    for (const i of old) s.map.floor[i] = Floor.Road
+    exec(sim, { type: 'paintFloor', playerId: P, floor: 'none', tiles: old })
+    expect(old.every((i) => s.map.floor[i] === Floor.None)).toBe(true)
+    expect(countItem(p.backpack, 'stone')).toBe(13)
+    const next = [0, 1, 2].map((i) => tileIndex(s, x + i, z - 4))
+    exec(sim, { type: 'paintFloor', playerId: P, floor: 'road', tiles: next })
+    expect(next.every((i) => s.map.floor[i] === Floor.Road)).toBe(true)
+    expect(countItem(p.backpack, 'stone')).toBe(10)
+  })
+
+  it('the entry tile can be neither removed nor painted over', () => {
+    const sim = makeSim('ENTRY', { everythingUnlocked: true })
+    const s = sim.getState()
+    const p = player(s)
+    p.backpack[0] = { item: 'stone', qty: 10 }
+    const entry = s.town.roadEntry!
+    expect(s.map.floor[entry]).toBe(Floor.Road)
+    expect(rejection(exec(sim, { type: 'paintFloor', playerId: P, floor: 'none', tiles: [entry] }))).toBe(ROAD_ENTRY_NOTICE)
+    expect(rejection(exec(sim, { type: 'paintFloor', playerId: P, floor: 'path', tiles: [entry] }))).toBe(ROAD_ENTRY_NOTICE)
+    expect(s.map.floor[entry]).toBe(Floor.Road)
+    expect(countItem(p.backpack, 'stone')).toBe(10)
+  })
+
+  it('the square is not in the build menu and cannot be placed, but the move tool moves it and the road stays', () => {
+    const sim = makeSim('SQUARE-MOVE', { everythingUnlocked: true })
+    const s = sim.getState()
+    expect(BUILD_MENU).not.toContain('townSquare')
+    expect(s.unlockedBuildings).not.toContain('townSquare')
+    const [x, z] = spot(s)
+    expect(rejection(exec(sim, { type: 'placeBlueprint', playerId: P, building: 'townSquare', x, z: z - 6, rot: 0 }))).toMatch(/not unlocked/)
+    const sq = townSquare(s)!
+    const road = s.map.floor.join('')
+    const target: [number, number] = [sq.x + 8, sq.z + 8]
+    expect(placementProblem(s, 'townSquare', target[0], target[1], 1, sq.id)).toBeNull()
+    expect(rejection(exec(sim, { type: 'moveBuilding', playerId: P, id: sq.id, x: target[0], z: target[1], rot: 1 }))).toBeUndefined()
+    expect([sq.x, sq.z, sq.rot]).toEqual([target[0], target[1], 1])
+    expect(s.map.floor.join('')).toBe(road)
+    expect(rejection(exec(sim, { type: 'pickUpBuilding', playerId: P, id: sq.id }))).toBeDefined()
+  })
+
+  it('characters can walk across the square', () => {
+    const s = makeSim('SQUARE-WALK').getState()
+    const sq = townSquare(s)!
+    expect(isWalkable(s, sq.x + 1, sq.z + 1)).toBe(true)
+  })
+})
+
 describe('unlocks', () => {
   it('Notebook coins do not count as the first sale; selling at a stall does', () => {
     const sim = makeSim()
@@ -198,11 +263,19 @@ describe('unlocks', () => {
     expect(s.unlockedBuildings).toContain('cottage')
   })
 
-  it('"Start with everything unlocked" unlocks every building and job, not just land', () => {
+  it('"Start with everything unlocked" unlocks every buildable building, not just land', () => {
     const s = makeSim('SANDBOX', { everythingUnlocked: true }).getState()
-    expect([...s.unlockedBuildings].sort()).toEqual(Object.keys(BUILDINGS).sort())
-    expect([...s.unlockedJobs].sort()).toEqual(['chopper', 'courier', 'planter', 'stallKeeper'])
+    expect([...s.unlockedBuildings].sort()).toEqual(Object.keys(BUILDINGS).filter((b) => b !== 'townSquare').sort())
     expect(s.land.owned.every(Boolean)).toBe(true)
+  })
+
+  it('the first cottage unlocks the forester\u2019s hut, courier post and townhouse', () => {
+    const sim = makeSim()
+    const s = sim.getState()
+    for (const b of ['foresterHut', 'courierPost', 'townhouse'] as const) expect(s.unlockedBuildings).not.toContain(b)
+    s.notebook.stats['built:cottage'] = 1
+    run(sim, 10)
+    for (const b of ['foresterHut', 'courierPost', 'townhouse'] as const) expect(s.unlockedBuildings).toContain(b)
   })
 
   it('building the first sawmill unlocks the carpentry bench', () => {

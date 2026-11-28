@@ -30,3 +30,21 @@ export function clockText(t: number): string {
   const m = Math.floor((mins % 60) / 10) * 10
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
+
+function timeOfDayAt(tick: number): number {
+  return (tick / TUNING.dayTicks + DAY_START) % 1
+}
+
+/** Townsfolk work from dawn until dusk (workers spec, Daily routine). */
+export function isWorkday(s: GameState): boolean {
+  const t = timeOfDay(s)
+  return t >= TUNING.dawnAt && t < TUNING.duskAt
+}
+
+/** Did the time of day reach `frac` on this tick (0 = midnight)? */
+export function crossedTime(s: GameState, frac: number): boolean {
+  if (s.tick === 0) return false
+  const prev = timeOfDayAt(s.tick - 1)
+  const now = timeOfDay(s)
+  return prev <= now ? prev < frac && frac <= now : frac > prev || frac <= now
+}
