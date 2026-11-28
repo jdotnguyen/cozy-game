@@ -68,12 +68,24 @@ export const TUNING = {
   // Workers
   workerSpeed: 2.6,
   workerActionTicks: secs(1.2), // time per chop/plant/handover
-  demonstrationsToLearn: { chopper: 3, planter: 2, courier: 3, stallKeeper: 2 } as Record<JobKind, number>,
-  watchRadius: 9,
-  courierCarry: 20,
-  workAreaMaxTiles: 400,
-  napTicks: secs(20), // scheduled nap length, fitted inside the daily slack (Decision 9)
-  workerDailyActionBudget: 0.8, // fraction of the day a worker spends working; quirks use the rest
+  courierCarry: 20, // most a carrier holds; also the size of one delivery
+  napTicks: secs(20), // scheduled nap length, fitted inside the daily slack
+  dailyActionCap: 160, // work actions per day; the workday allows ~220, so quirks fit in the slack
+
+  // Workplaces (workplaces spec; design.md, Decisions 3-4)
+  demandWindowSecs: 30, // workload is averaged over about this long
+  foresterRadius: 8,
+  foresterMaxTrees: 12, // trees counted towards a hut's workload
+  foresterCarryLogs: 12, // a forester takes logs to the hut once carrying this many
+  hutOutSlots: 4,
+  perWorker: { forester: 4, sawyer: 20, keeper: 20, courier: 2 } as Record<WorkRole, number>,
+  workloadCap: 40, // sawmill and stall workload ceiling
+
+  // Deliveries (deliveries spec; design.md, Decisions 8-9)
+  sawmillWantLogs: 20, // a staffed sawmill asks for logs while it holds fewer
+  stallStockTarget: 20, // a staffed stall asks for each ticked item while it holds fewer
+  storeAt: 20, // a workplace output this full asks to be stored
+  courierFallbackSecs: { default: 30, min: 10, max: 120 },
 
   // Day/night
   dayTicks: secs(8 * 60),
@@ -90,7 +102,7 @@ export const TUNING = {
   flowerbedCharm: 3,
 }
 
-export type JobKind = 'chopper' | 'planter' | 'courier' | 'stallKeeper'
+export type WorkRole = 'forester' | 'sawyer' | 'keeper' | 'courier'
 
 /** Coins earned by selling one log, versus processing it into planks first. */
 export function coinsPerLogRaw(): number {

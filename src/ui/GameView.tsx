@@ -9,8 +9,11 @@ import type { GameState } from '../sim'
 import { GameScene } from '../render/GameScene'
 import { BuildHint, BuildMenu } from './BuildMenu'
 import { BackpackBar, NotebookPanel, Notices, PauseMenu, TopBar } from './Hud'
-import { WorkerTools } from './WorkerTools'
+import { JobsBoard } from './JobsBoard'
+import { openManage } from '../game/manage'
 import { audioStats } from '../audio/engine'
+import { makeBuilding } from '../sim/construct'
+import { addItem } from '../sim/inventory'
 import { useGameAudio } from '../audio/useGameAudio'
 
 export interface GameViewProps {
@@ -33,7 +36,8 @@ export function GameView({ initial, onQuit, onExport, onSession }: GameViewProps
       onBuild: () => toggleBuild(session),
       onRotate: () => rotateTool(session),
       onEscape: () => {
-        if (session.ui.panel) session.setUi({ panel: null })
+        if (session.ui.settingsOpen) session.setUi({ settingsOpen: false })
+        else if (session.ui.panel) session.setUi({ panel: null })
         else if (session.ui.mode.kind !== 'play') setMode(session, { kind: 'play' })
         else session.setUi({ paused: !session.ui.paused })
       },
@@ -42,13 +46,16 @@ export function GameView({ initial, onQuit, onExport, onSession }: GameViewProps
         session.setUi({ notebookOpen: next })
         session.send({ type: 'setNotebookHidden', hidden: !next })
       },
+      onManage: () => openManage(session),
+      onJobs: () => session.setUi({ jobsOpen: !session.ui.jobsOpen }),
     }),
     [session],
   )
   useKeyboard(session, keys)
   useGameAudio(session)
   useEffect(() => {
-    if (import.meta.env.DEV) Object.assign(window, { cozyAudio: audioStats })
+    // Development only: helpers for automated browser checks (place buildings, add items).
+    if (import.meta.env.DEV) Object.assign(window, { cozyAudio: audioStats, cozyDev: { makeBuilding, addItem } })
   }, [])
   return (
     <SessionContext.Provider value={session}>
@@ -60,7 +67,7 @@ export function GameView({ initial, onQuit, onExport, onSession }: GameViewProps
           <TopBar />
           <BuildMenu />
           <BuildHint />
-          <WorkerTools />
+          <JobsBoard />
           <NotebookPanel />
           <BackpackBar />
           <Notices />

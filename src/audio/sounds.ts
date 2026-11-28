@@ -3,7 +3,7 @@
 // public/assets/audio/sfx/<pack>/. A slot with no files falls back to a synthesised placeholder.
 import type { SimEvent } from '../sim'
 
-export type Sfx = 'chop' | 'fell' | 'saw' | 'mine' | 'pickup' | 'drop' | 'place' | 'build' | 'coin' | 'deliver' | 'craft' | 'offer' | 'fanfare' | 'bump' | 'click'
+export type Sfx = 'chop' | 'fell' | 'saw' | 'mine' | 'pickup' | 'drop' | 'place' | 'build' | 'coin' | 'deliver' | 'craft' | 'hired' | 'fanfare' | 'bump' | 'click'
 
 const series = (pack: string, name: string, from: number, to: number, pad = 3) =>
   Array.from({ length: to - from + 1 }, (_, i) => `${pack}/${name}${String(from + i).padStart(pad, '0')}.ogg`)
@@ -22,7 +22,7 @@ export const SOUND_FILES: Record<Sfx, string[]> = {
   coin: ['rpg/handleCoins.ogg', 'rpg/handleCoins2.ogg'],
   deliver: series('impact', 'impactPlank_medium_', 0, 4),
   craft: ['interface/pluck_001.ogg', 'interface/pluck_002.ogg'],
-  offer: series('interface', 'question_', 1, 4),
+  hired: series('interface', 'question_', 1, 4),
   fanfare: ['jingles/jingles_PIZZI00.ogg'],
   bump: ['interface/back_001.ogg', 'interface/back_002.ogg'],
   click: series('interface', 'click_', 1, 3),
@@ -44,7 +44,7 @@ export const SYNTH: Record<Sfx, [number, number, number, OscillatorType, number]
   coin: [988, 1319, 0.12, 'square', 0.12],
   deliver: [300, 360, 0.08, 'triangle', 0.18],
   craft: [660, 990, 0.15, 'triangle', 0.2],
-  offer: [660, 880, 0.18, 'sine', 0.25],
+  hired: [660, 880, 0.18, 'sine', 0.25],
   fanfare: [523, 1047, 0.35, 'triangle', 0.25],
   bump: [180, 140, 0.1, 'sine', 0.2],
   click: [800, 800, 0.03, 'sine', 0.12],
@@ -86,7 +86,7 @@ export function cuesFor(events: SimEvent[], localPlayer: string, lx: number, lz:
       case 'buildComplete': at('build', e.x, e.z); break
       case 'coins': at('coin', e.x, e.z); break
       case 'crafted': if (e.playerId === localPlayer) out.push({ sfx: 'craft', gain: 1 }); break
-      case 'offer': out.push({ sfx: 'offer', gain: 1 }); break
+      case 'hired': out.push({ sfx: 'hired', gain: 1 }); break
       case 'requestFulfilled': out.push({ sfx: 'fanfare', gain: 1 }); break
       case 'rejected': if (e.playerId === localPlayer) out.push({ sfx: 'bump', gain: 0.7 }); break
       default: break

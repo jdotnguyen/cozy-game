@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeBuilding } from '../construct'
-import { exec, makeSim, P, player, rejection, run } from '../testing'
+import { addResident, atTime, blankTown, exec, makeSim, P, player, rejection, run } from '../testing'
 import { clockText, phaseOf, timeOfDay } from '../time'
 import { TUNING } from '../tuning'
 import type { GameState, TreeEntity } from '../types'
@@ -14,6 +14,19 @@ describe("Mayor's Notebook", () => {
     s.notebook.stats['picked:log'] = 3
     const g = GOALS.find((x) => x.id === 'chopLogs')!
     expect(`${g.progress(s)}/${g.target}`).toBe('3/5')
+  })
+
+  it('economy goal: a resident taking their first vacancy completes "Get a resident working"', () => {
+    const { sim, s } = blankTown('ECONOMY-GOAL')
+    atTime(s, 0.35)
+    const mill = makeBuilding(s, 'sawmill', 20, 20)
+    addResident(s, 25, 25)
+    run(sim, 20)
+    expect(s.notebook.completed['firstWorker']).toBeFalsy()
+    mill.workload = 15
+    run(sim, 20)
+    run(sim, 10)
+    expect(s.notebook.completed['firstWorker']).toBe(true)
   })
 
   it('a goal met before it is visible shows as complete when it appears', () => {
@@ -51,9 +64,11 @@ describe("Mayor's Notebook", () => {
   })
 
   it('every rewarded action is still possible without rewards (rewards are bonuses)', () => {
-    // The first loop (sawmill, stall) costs only logs, so no Notebook coins are ever required.
+    // The first loop (sawmill, stall) costs only logs, so no Notebook coins are ever required, and
+    // each goal pays at most a medium reward.
+    for (const g of GOALS) expect(g.reward, g.id).toBeLessThanOrEqual(TUNING.notebookRewardMedium)
     const total = GOALS.reduce((n, g) => n + g.reward, 0)
-    expect(total).toBeLessThan(TUNING.landBasePrice * 4)
+    expect(total).toBeLessThan(TUNING.landBasePrice * 5)
   })
 
   it('hiding the Notebook is a saved setting', () => {

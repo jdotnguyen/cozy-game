@@ -1,7 +1,8 @@
-// End-to-end check of the slice loop through commands only (teleporting the player next to each
+// End-to-end check of the town's loop through commands only (teleporting the player next to each
 // target instead of walking). Proves the unlock chain can be completed from a fresh town with no
-// coins and no Notebook rewards: chop -> sawmill -> stall -> sell -> cottage -> teach a job ->
-// craft -> request board -> fulfil -> buy land.
+// coins and no Notebook rewards: chop -> sawmill (standing to saw) -> stall -> sell -> cottage ->
+// a resident is hired -> forester's hut -> courier post -> townhouse -> the town earns coins on its
+// own for a day -> craft -> request board -> fulfil -> buy land.
 import { describe, expect, it } from 'vitest'
 import { BUILDINGS } from './buildings'
 import { GOALS } from './features/notebook'
@@ -10,6 +11,7 @@ import { countItem } from './inventory'
 import { exec, makeSim, P, player, rejection, run } from './testing'
 import { TUNING } from './tuning'
 import type { BlueprintEntity, BuildingEntity, BuildingType, Entity, GameState, ResidentEntity, TreeEntity } from './types'
+import { crossedTime } from './time'
 import { distanceToEntity, isWalkable, tileIndex } from './world'
 
 type Sim = ReturnType<typeof makeSim>
@@ -92,26 +94,49 @@ function build(sim: Sim, type: BuildingType): BuildingEntity {
   return b as BuildingEntity
 }
 
-describe('the slice loop', () => {
+describe('the town loop', () => {
   it('can be completed from a fresh town with no coins', () => {
     const sim = makeSim('SLICE-1')
     const s = sim.getState()
+    const p = player(s)
     expect(s.coins).toBe(0)
+
+    /** Load the sawmill and stand beside it while it saws, then collect the planks. */
+    // (Once the town has workers, they may carry fresh planks off to storage or the stall, so keep
+    // sawing until the backpack holds what we came for.)
+    const saw = (mill: BuildingEntity, logs: number) => {
+      const want = countItem(p.backpack, 'plank') + logs * TUNING.planksPerLog
+      for (let k = 0; k < 6 && countItem(p.backpack, 'plank') < want; k++) {
+        chopLogs(sim, logs)
+        use(sim, mill)
+        run(sim, TUNING.sawmillTicksPerLog * logs + 5) // the player stays beside it: it saws
+        use(sim, mill)
+      }
+    }
+    const mine = (n: number) => {
+      const rock = Object.values(s.entities).find((e) => e.kind === 'rock')!
+      for (let i = 0; i < n * TUNING.hitsPerStone; i++) use(sim, rock)
+      pickAllPiles(sim)
+    }
 
     // 1. Chop wood and build a sawmill.
     chopLogs(sim, BUILDINGS.sawmill.cost.log as number)
     const mill = build(sim, 'sawmill')
 
-    // 2. More logs: market stall, then saw planks.
-    chopLogs(sim, (BUILDINGS.marketStall.cost.log as number) + 20)
+    // 2. A market stall, then saw planks by hand: the sawmill only saws while someone is there.
+    chopLogs(sim, BUILDINGS.marketStall.cost.log as number)
     const stall = build(sim, 'marketStall')
-    expect(use(sim, mill)).toBeUndefined()
-    run(sim, TUNING.sawmillTicksPerLog * 22)
+    chopLogs(sim, 20)
     use(sim, mill)
-    expect(countItem(player(s).backpack, 'plank')).toBeGreaterThanOrEqual(40)
+    p.x = s.map.spawnX - 20.5 // walk away: it waits
+    run(sim, TUNING.sawmillTicksPerLog * 5)
+    expect(mill.planksOut).toBe(0)
+    use(sim, mill)
+    run(sim, TUNING.sawmillTicksPerLog * 20 + 5)
+    use(sim, mill)
+    expect(countItem(p.backpack, 'plank')).toBeGreaterThanOrEqual(40)
 
     // 3. Sell some planks (unlocks cottages).
-    const p = player(s)
     p.activeSlot = p.backpack.findIndex((sl) => sl?.item === 'plank')
     const keep = countItem(p.backpack, 'plank')
     use(sim, stall)
@@ -119,36 +144,53 @@ describe('the slice loop', () => {
     run(sim, 10)
     expect(s.unlockedBuildings).toContain('cottage')
 
-    // 4. Re-supply planks, mine stone, build a cottage.
-    chopLogs(sim, 30)
-    use(sim, mill)
-    run(sim, TUNING.sawmillTicksPerLog * 30 + 5)
-    use(sim, mill)
-    const rock = Object.values(s.entities).find((e) => e.kind === 'rock')!
-    for (let i = 0; i < 12; i++) use(sim, rock)
-    pickAllPiles(sim)
-    expect(countItem(p.backpack, 'stone')).toBeGreaterThanOrEqual(4)
+    // 4. Planks and stone for a cottage. Its resident arrives along the road.
+    saw(mill, 10)
+    mine(4)
     build(sim, 'cottage')
     run(sim, 2)
     const res = Object.values(s.entities).find((e): e is ResidentEntity => e.kind === 'resident')!
     expect(res).toBeTruthy()
+    run(sim, 10)
+    expect(s.unlockedBuildings).toEqual(expect.arrayContaining(['foresterHut', 'courierPost', 'townhouse']))
 
-    // 5. Teach the resident to chop (they watch three trees fall nearby).
-    let taught = 0
-    while (!res.offer && taught++ < 20) {
-      const near = Object.values(s.entities)
-        .filter((e): e is TreeEntity => e.kind === 'tree' && e.stage === 'tree')
-        .sort((a, b) => Math.hypot(a.x - res.x, a.z - res.z) - Math.hypot(b.x - res.x, b.z - res.z))[0]!
-      res.x = near.x + 0.5
-      res.z = near.z + 2.5
-      res.task = { t: 'idle', reason: '', wait: 1000 }
-      for (let i = 0; i < TUNING.chopsPerTree; i++) use(sim, near)
-    }
-    expect(res.offer).toBe('chopper')
-    use(sim, res)
-    expect(res.job?.kind).toBe('chopper')
+    // 5. A forester's hut among the trees: the resident is hired once the demand is clear.
+    chopLogs(sim, BUILDINGS.foresterHut.cost.log as number)
+    build(sim, 'foresterHut')
+    for (let i = 0; i < 20 * 120 && !res.workplaceId; i++) sim.tick()
+    expect(res.workplaceId).not.toBeNull()
 
-    // 6. Carpentry bench (unlocked by the sawmill), craft decorations, request board.
+    // 6. A courier post and a townhouse (two more residents).
+    saw(mill, 6)
+    mine(2)
+    build(sim, 'courierPost')
+    saw(mill, 15)
+    mine(8)
+    build(sim, 'townhouse')
+    run(sim, 2)
+    expect(Object.values(s.entities).filter((e) => e.kind === 'resident')).toHaveLength(3)
+
+    // A crate for surplus, and one forester is enough: with three residents for four workplaces,
+    // the player manages who works where (the jobs board's Close lowers a staff limit).
+    chopLogs(sim, BUILDINGS.crate.cost.log as number)
+    build(sim, 'crate')
+    const hut = Object.values(s.entities).find((e): e is BuildingEntity => e.kind === 'building' && e.type === 'foresterHut')!
+    expect(rejection(exec(sim, { type: 'setStaffLimit', playerId: P, workplaceId: hut.id, limit: 1 }))).toBeUndefined()
+
+    // 7. Leave the town alone for a day: it chops, saws, delivers and sells on its own.
+    for (const sl of p.backpack) if (sl?.item === 'plank') sl.qty = Math.min(sl.qty, 20)
+    p.x = s.map.spawnX - 20.5
+    p.z = s.map.spawnZ - 20.5
+    // The spare worker goes where demand is (here the courier post first, then the stall at the
+    // next morning's rebalance), and the town sells on its own across a full day.
+    const before = s.coins
+    run(sim, TUNING.dayTicks)
+    while (!crossedTime(s, TUNING.dawnAt)) sim.tick()
+    run(sim, TUNING.dayTicks / 4)
+    expect(s.coins, 'coins earned with nobody at the stall').toBeGreaterThan(before)
+
+    // 8. Carpentry bench (unlocked by the sawmill), craft decorations, request board.
+    saw(mill, 20)
     const bench = build(sim, 'carpentryBench')
     for (const item of ['birdhouse', 'bench', 'fence', 'fence', 'bench', 'birdhouse'] as const) {
       standNear(s, bench)
@@ -157,6 +199,7 @@ describe('the slice loop', () => {
     }
     run(sim, 10)
     expect(s.unlockedBuildings).toContain('requestBoard')
+    saw(mill, 4)
     const board = build(sim, 'requestBoard')
     run(sim, 5)
     const doable = board.requests.find((r) => countItem(p.backpack, r.item) >= r.qty)
@@ -165,7 +208,7 @@ describe('the slice loop', () => {
     exec(sim, { type: 'fulfilRequest', playerId: P, boardId: board.id, requestId: doable!.id })
     expect(s.notebook.stats['requestsFulfilled']).toBe(1)
 
-    // 7. Buy land with the coins earned.
+    // 9. Buy land with the coins earned.
     while (s.coins < landPrice(s)) {
       const sell = p.backpack.findIndex((sl) => sl && sl.item !== 'sapling' && sl.item !== 'sawdust')
       if (sell < 0) break
@@ -177,5 +220,5 @@ describe('the slice loop', () => {
     // Every Notebook goal is achievable in this run.
     run(sim, 10)
     expect(GOALS.filter((g) => !s.notebook.completed[g.id]).map((g) => g.id)).toEqual([])
-  }, 60_000)
+  }, 120_000)
 })

@@ -20,7 +20,20 @@ describe('market stall', () => {
     expect(s.notebook.stats['coinsEarned']).toBe(30)
   })
 
-  it('sells the active slot if sellable, and never sells decorations unless selected', () => {
+  it('the highlighted slot decides what is sold, not the most valuable stack', () => {
+    const sim = makeSim()
+    const s = sim.getState()
+    const p = player(s)
+    const stall = makeBuilding(s, 'marketStall', Math.floor(p.x) + 1, Math.floor(p.z) - 1)
+    p.backpack[0] = { item: 'stone', qty: 3 }
+    p.backpack[1] = { item: 'plank', qty: 10 }
+    p.activeSlot = 0
+    exec(sim, { type: 'interact', playerId: P, targetId: stall.id })
+    expect(s.coins).toBe(3 * (ITEMS.stone.price as number))
+    expect(countItem(p.backpack, 'plank')).toBe(10)
+  })
+
+  it('with an empty slot highlighted, it sells the item last picked up; decorations only when picked', () => {
     const sim = makeSim()
     const s = sim.getState()
     const p = player(s)
@@ -28,6 +41,7 @@ describe('market stall', () => {
     p.backpack[0] = { item: 'bench', qty: 1 }
     p.backpack[1] = { item: 'log', qty: 4 }
     p.activeSlot = 2
+    p.carried = 'log'
     exec(sim, { type: 'interact', playerId: P, targetId: stall.id })
     expect(s.coins).toBe(4)
     expect(countItem(p.backpack, 'bench')).toBe(1)
@@ -42,7 +56,17 @@ describe('market stall', () => {
     const s = sim.getState()
     const p = player(s)
     const stall = makeBuilding(s, 'marketStall', Math.floor(p.x) + 1, Math.floor(p.z) - 1)
-    expect(rejection(exec(sim, { type: 'interact', playerId: P, targetId: stall.id }))).toMatch(/Nothing to sell/)
+    expect(rejection(exec(sim, { type: 'interact', playerId: P, targetId: stall.id }))).toMatch(/Pick something to sell/)
+  })
+
+  it('hand sales count as the stall\u2019s takings', () => {
+    const sim = makeSim()
+    const s = sim.getState()
+    const p = player(s)
+    const stall = makeBuilding(s, 'marketStall', Math.floor(p.x) + 1, Math.floor(p.z) - 1)
+    p.backpack[0] = { item: 'plank', qty: 10 }
+    exec(sim, { type: 'interact', playerId: P, targetId: stall.id })
+    expect(stall.today).toBe(30)
   })
 })
 
@@ -111,5 +135,21 @@ describe('town charm', () => {
     exec(sim, { type: 'pickUpBuilding', playerId: P, id })
     expect(s.charm).toBe(0)
     expect(countItem(p.backpack, 'bench')).toBe(1)
+  })
+})
+
+describe('review fixes', () => {
+  it('an unsellable highlighted slot falls back to the item last picked up', () => {
+    const sim = makeSim()
+    const s = sim.getState()
+    const p = player(s)
+    const stall = makeBuilding(s, 'marketStall', Math.floor(p.x) + 1, Math.floor(p.z) - 1)
+    p.backpack[0] = { item: 'sapling', qty: 2 }
+    p.backpack[1] = { item: 'plank', qty: 10 }
+    p.activeSlot = 0
+    p.carried = 'plank'
+    exec(sim, { type: 'interact', playerId: P, targetId: stall.id })
+    expect(s.coins).toBe(10 * (ITEMS.plank.price as number))
+    expect(countItem(p.backpack, 'sapling')).toBe(2)
   })
 })

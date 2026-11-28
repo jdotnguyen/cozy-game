@@ -24,9 +24,24 @@ npm run dev             # http://localhost:5173
 | `npm run build` | Typecheck and build to `dist/` |
 | `npm run import-assets` | Re-import every Kenney model and the curated audio (only needed when packs change, see "Assets") |
 
+## Playing
+
+| Key | Action |
+| --- | --- |
+| WASD / arrows | Walk (pan the camera in build mode) |
+| E | Use what is in front of you: chop, pick up, deliver, sell, store |
+| F | Manage the workplace next to you (staff, limits, what the stall sells) |
+| B | Build mode: buildings, paths, road, flowerbeds, moving buildings, buying land |
+| J | Town jobs board: who works where, open vacancies and the delivery queue |
+| N | Mayor's Notebook |
+| 1–8, X | Pick a backpack slot, drop it |
+| Esc | Pause menu, with Settings (this device, and this town) |
+
+Residents move into cottages and townhouses, arrive along the road and take the oldest open vacancy. Workplaces (forester's hut, sawmill, market stall, courier post) hire when their work piles up, and couriers carry whatever the town needs. A workplace only works while someone works it: the sawmill saws while you or a sawyer stand at it.
+
 ## Project layout
 
-- `src/sim/`: the headless, deterministic game simulation. It is the only place game rules live, and it changes state only through commands.
+- `src/sim/`: the headless, deterministic game simulation. It is the only place game rules live, and it changes state only through commands. The town economy lives in `features/workplaces.ts`, `features/deliveries.ts` and `features/workers.ts`; old saves are upgraded by `migrate.ts`.
 - `src/render/`: React Three Fiber scene that draws the simulation state.
 - `src/ui/`: React HUD, menus and panels.
 - `src/assets/`: the asset manifest (pack scales, curated models, footprints), the generated model catalog and the colour palette.

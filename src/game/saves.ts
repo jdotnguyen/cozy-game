@@ -2,9 +2,10 @@
 // save files (save-game spec; design.md, Decision 11).
 import { del, get, set } from 'idb-keyval'
 import type { GameState } from '../sim'
+import { migrateV1 } from '../sim/migrate'
 import { dayNumber } from '../sim/time'
 
-export const SAVE_FORMAT_VERSION = 1
+export const SAVE_FORMAT_VERSION = 2
 
 export interface SaveFile {
   formatVersion: number
@@ -26,8 +27,11 @@ export interface TownSummary {
 const INDEX_KEY = 'cozy-town:towns'
 const townKey = (id: string) => `cozy-town:town:${id}`
 
-/** Upgrades from older save formats, keyed by the version they upgrade FROM. Empty at version 1. */
-export const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string, unknown>> = {}
+/** Upgrades from older save formats, keyed by the version they upgrade FROM (save-game spec). */
+export const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record<string, unknown>> = {
+  // Version 2: the town economy (workplaces, deliveries, the Town Square and the road).
+  1: (file) => ({ ...file, formatVersion: 2, state: migrateV1(file.state) }),
+}
 
 export function wrap(state: GameState): SaveFile {
   return { formatVersion: SAVE_FORMAT_VERSION, savedAt: new Date().toISOString(), townName: state.settings.townName, state }
@@ -45,7 +49,11 @@ export function validateSave(raw: unknown): SaveFile {
   for (let from = v; from < SAVE_FORMAT_VERSION; from++) {
     const m = MIGRATIONS[from]
     if (!m) throw new SaveError(`Cannot upgrade a version ${from} save.`)
-    file = m(file)
+    try {
+      file = m(file)
+    } catch {
+      throw new SaveError('That save file is damaged or incomplete.')
+    }
   }
   const st = file.state as Partial<GameState> | undefined
   const ok =
@@ -99,14 +107,22 @@ export async function saveTown(id: string, state: GameState): Promise<void> {
   await set(INDEX_KEY, [...list.filter((t) => t.id !== id), summary(id, file)])
 }
 
+/** Where the untouched text of an upgraded town is kept, once per version it was upgraded from. */
+export const safetyCopyKey = (id: string, version: number) => `${townKey(id)}:v${version}`
+
 export async function loadTown(id: string): Promise<GameState> {
   const text = (await get(townKey(id))) as string | undefined
   if (!text) throw new SaveError('That town could not be found.')
-  return parseSaveText(text).state
+  const file = parseSaveText(text)
+  // Before an upgraded town is next saved over, keep its original text (design.md, Decision 15).
+  const version = (JSON.parse(text) as { formatVersion?: number }).formatVersion ?? SAVE_FORMAT_VERSION
+  if (version < SAVE_FORMAT_VERSION && !(await get(safetyCopyKey(id, version)))) await set(safetyCopyKey(id, version), text)
+  return file.state
 }
 
 export async function deleteTown(id: string): Promise<void> {
   await del(townKey(id))
+  for (let v = 1; v < SAVE_FORMAT_VERSION; v++) await del(safetyCopyKey(id, v))
   const list = ((await get(INDEX_KEY)) as TownSummary[] | undefined) ?? []
   await set(INDEX_KEY, list.filter((t) => t.id !== id))
 }

@@ -1,4 +1,6 @@
-import { useMemo } from 'react'
+import { useLayoutEffect, useMemo } from 'react'
+import * as THREE from 'three'
+import { PALETTE } from '../assets/palette'
 import type { ModelId } from '../assets/manifest'
 import { useSimSelector } from '../game/hooks'
 import { Floor } from '../sim'
@@ -7,7 +9,7 @@ import { InstancedModel, type InstanceXform } from './InstancedModel'
 
 const BED_FLOWERS: ModelId[] = ['flowerRed', 'flowerYellow', 'flowerPurple']
 
-/** Painted paths and flowerbeds, drawn as instanced tiles (design.md, Decision 6). */
+/** Painted paths and flowerbeds, drawn as instanced tiles (design.md, Decision 6). Road tiles are ground-coloured. */
 export function Floors() {
   const key = useSimSelector((s) => s.navVersion)
   const floor = useSimSelector((s) => s.map.floor)
@@ -16,7 +18,7 @@ export function Floors() {
     const g: Partial<Record<ModelId, InstanceXform[]>> = {}
     const add = (id: ModelId, x: InstanceXform) => (g[id] ??= []).push(x)
     floor.forEach((f, i) => {
-      if (f === Floor.None) return
+      if (f === Floor.None || f === Floor.Road) return // the road is drawn in the ground's colours
       const x = i % w
       const z = (i - x) / w
       if (f === Floor.Path) {
@@ -31,9 +33,39 @@ export function Floors() {
   }, [key, floor, w])
   return (
     <>
+      <RoadTiles />
       {(Object.entries(groups) as [ModelId, InstanceXform[]][]).map(([id, items]) => (
         <InstancedModel key={id} id={id} items={items} castShadow={id === 'planter'} />
       ))}
     </>
   )
+}
+
+const roadGeometry = new THREE.PlaneGeometry(0.96, 0.96).rotateX(-Math.PI / 2)
+const roadMaterial = new THREE.MeshStandardMaterial({ color: PALETTE.road, roughness: 0.95 })
+
+/** Road tiles: flat, crisp paving, one instanced mesh (town-square spec). */
+function RoadTiles() {
+  const key = useSimSelector((s) => s.navVersion)
+  const floor = useSimSelector((s) => s.map.floor)
+  const w = useSimSelector((s) => s.map.w)
+  const tiles = useMemo(() => floor.flatMap((f, i) => (f === Floor.Road ? [i] : [])), [key, floor])
+  const mesh = useMemo(() => {
+    const m = new THREE.InstancedMesh(roadGeometry, roadMaterial, Math.max(1, tiles.length))
+    m.receiveShadow = true
+    m.frustumCulled = false
+    return m
+  }, [tiles.length])
+  useLayoutEffect(() => {
+    const m4 = new THREE.Matrix4()
+    tiles.forEach((i, k) => {
+      const x = i % w
+      const z = (i - x) / w
+      mesh.setMatrixAt(k, m4.makeTranslation(x + 0.5, 0.006, z + 0.5))
+    })
+    mesh.count = tiles.length
+    mesh.instanceMatrix.needsUpdate = true
+  }, [tiles, mesh, w])
+  useLayoutEffect(() => () => mesh.dispose(), [mesh])
+  return <primitive object={mesh} />
 }

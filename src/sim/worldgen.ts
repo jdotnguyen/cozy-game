@@ -2,9 +2,10 @@
 // Flat square grid: water (lakes + one river), sand shores, meadows, forest clusters and rock outcrops,
 // with a guaranteed open clearing at spawn and enough reachable trees for the first loop.
 import { fbm } from './noise'
+import { layGeneratedRoad, placeGeneratedSquare } from './square'
 import { chance, nextFloat, nextInt, nextU32 } from './rng'
 import { TUNING } from './tuning'
-import { Terrain, type GameState, type TreeEntity, type RockEntity } from './types'
+import { Floor, Terrain, type GameState, type TreeEntity, type RockEntity } from './types'
 import { addEntity, inBounds, isWalkable, newId, tileIndex } from './world'
 
 export const SPAWN_CLEAR_RADIUS = 7
@@ -45,6 +46,9 @@ export function generateWorld(s: GameState): void {
     }
   }
 
+  // The Town Square beside spawn, before anything else can be in its way (town-square spec).
+  const square = placeGeneratedSquare(s)
+
   // 4. Forest clusters and rock outcrops on dry land outside the clearing.
   for (let z = 1; z < h - 1; z++) {
     for (let x = 1; x < w - 1; x++) {
@@ -60,6 +64,9 @@ export function generateWorld(s: GameState): void {
       if (rock > 0.74 && chance(s.rng, 0.5)) placeRock(s, x, z)
     }
   }
+
+  // The road from the square to the map edge clears whatever forest or rock it crosses.
+  if (square) layGeneratedRoad(s, square)
 
   ensureRocks(s, cx, cz)
   ensureReachableTrees(s, cx, cz)
@@ -105,7 +112,7 @@ function carveRiver(s: GameState, cx: number, cz: number): void {
 
 function placeTree(s: GameState, x: number, z: number): TreeEntity | null {
   const i = tileIndex(s, x, z)
-  if (s.map.occupant[i] || s.map.terrain[i] === Terrain.Water) return null
+  if (s.map.occupant[i] || s.map.terrain[i] === Terrain.Water || s.map.floor[i] !== Floor.None) return null
   return addEntity<TreeEntity>(s, {
     id: newId(s), kind: 'tree', x, z, stage: 'tree', hp: TUNING.chopsPerTree, grow: 0, growTotal: 0, planted: false,
     variant: nextInt(s.rng, 0, 9) < 7 ? 0 : 1,
@@ -114,7 +121,7 @@ function placeTree(s: GameState, x: number, z: number): TreeEntity | null {
 
 function placeRock(s: GameState, x: number, z: number): RockEntity | null {
   const i = tileIndex(s, x, z)
-  if (s.map.occupant[i] || s.map.terrain[i] === Terrain.Water) return null
+  if (s.map.occupant[i] || s.map.terrain[i] === Terrain.Water || s.map.floor[i] !== Floor.None) return null
   return addEntity<RockEntity>(s, { id: newId(s), kind: 'rock', x, z, variant: nextInt(s.rng, 0, 2), hits: 0 })
 }
 

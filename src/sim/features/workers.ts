@@ -1,28 +1,30 @@
-// Townsfolk: cottages bring residents, residents learn jobs by watching the player, then do them
-// on their own along the quickest routes, with harmless scheduled quirks (workers spec).
-import { on } from '../commands'
-import { onDemonstration, stat } from '../hooks'
-import { addItem, countItem, removeItem, spaceFor } from '../inventory'
+// Townsfolk: arrive along the road, keep a daily routine, and work at their workplace on their own
+// (workers spec; design.md, Decisions 6-7). Walking, reach and pathfinding are as in the slice.
+import { BUILDINGS } from '../buildings'
+import { idNum } from '../duty'
+import { stat } from '../hooks'
+import { countItem } from '../inventory'
 import { approachTiles, findPath } from '../path'
 import { pick } from '../rng'
 import type { SimContext } from '../sim'
+import { squareTile, townSquare } from '../square'
 import { system } from '../systems'
-import { timeOfDay } from '../time'
+import { crossedTime, isWorkday, timeOfDay } from '../time'
 import { ITEMS, TICK_HZ, TUNING } from '../tuning'
 import type {
-  BuildingEntity, Entity, EntityId, GameState, ItemKind, Job, JobKind, PileEntity, Quirk, ResidentEntity, TreeEntity, WorkerAction, WorkerTask,
+  BuildingEntity, Entity, EntityId, GameState, PileEntity, Quirk, ResidentEntity, TreeEntity, WorkerAction, WorkerTask, WorkRole,
 } from '../types'
-import { distanceToEntity, entityCenter, inBounds, isWalkable, newId, tileIndex, tileSpeed } from '../world'
-import { remainingNeeds } from './building'
-import { priceOf } from './economy'
+import { distanceToEntity, entityCenter, tileIndex, tileSpeed } from '../world'
+import { claimNext, completeDelivery, findDelivery, releaseClaim, releaseUnreachable } from './deliveries'
 import { onInteract } from './interact'
-import { feedSawmill } from './production'
+import { giveTo, roomAt, storages, takeFrom } from './stock'
 import { canPlantAt, chopTree, plantSapling } from './trees'
+import { hutPlantSpot, inHutRadius, roleOf } from './workplaces'
 
 export const RESIDENT_NAMES = ['Maple', 'Juniper', 'Otis', 'Pip', 'Hazel', 'Bram', 'Wren', 'Clem', 'Dot', 'Fig', 'Rosie', 'Moss', 'Tansy', 'Bo', 'Lark', 'Sage']
 export const TOWNSFOLK_MODELS = ['characterFemaleD', 'characterMaleD', 'characterFemaleE', 'characterMaleE', 'characterFemaleF', 'characterMaleF', 'characterMaleG', 'characterKnight', 'characterAlien']
 export const QUIRKS: Quirk[] = ['hummer', 'waver', 'napper', 'headCarrier']
-export const JOB_NAMES: Record<JobKind, string> = { chopper: 'Chopper', planter: 'Planter', courier: 'Courier', stallKeeper: 'Stall keeper' }
+export const ROLE_NAMES: Record<WorkRole, string> = { forester: 'Forester', sawyer: 'Sawyer', keeper: 'Stall keeper', courier: 'Courier' }
 export const QUIRK_TEXT: Record<Quirk, string> = {
   hummer: 'Hums while working',
   waver: 'Waves when you pass by',
@@ -30,11 +32,9 @@ export const QUIRK_TEXT: Record<Quirk, string> = {
   headCarrier: 'Carries things on their head',
 }
 
-/** Most work actions a resident does in one day. Quirks fit in the remaining slack, so output is unchanged. */
-export const DAILY_ACTION_CAP = 140
 const NAP_AT = 0.55 // time of day: just after lunch (13:12)
 const RETRY = 40 // ticks between idle retries
-const CARRY_DELIVER_AT = 12
+const SAPLINGS_PER_TRIP = 5
 
 const idle = (reason: string, wait = RETRY): WorkerTask => ({ t: 'idle', reason, wait })
 
@@ -46,229 +46,81 @@ export function dayFraction(s: GameState): number {
   return (s.tick % TUNING.dayTicks) / TUNING.dayTicks
 }
 
-// ---------------------------------------------------------------------------------------------
-// Arrival
-
-function edgeSpawn(s: GameState, tx: number, tz: number): [number, number] {
-  const { w, h } = s.map
-  const candidates: [number, number][] = []
-  for (let i = 0; i < w; i++) candidates.push([i, 0], [i, h - 1])
-  for (let i = 0; i < h; i++) candidates.push([0, i], [w - 1, i])
-  candidates.sort((a, b) => Math.hypot(a[0] - tx, a[1] - tz) - Math.hypot(b[0] - tx, b[1] - tz))
-  for (const [x, z] of candidates.slice(0, 200)) if (isWalkable(s, x, z)) return [x, z]
-  return [tx, tz]
+function building(s: GameState, id: EntityId | null): BuildingEntity | null {
+  const e = id ? s.entities[id] : undefined
+  return e && e.kind === 'building' ? e : null
 }
 
-export function spawnResident(s: GameState, cottage: BuildingEntity, ctx: SimContext): ResidentEntity {
+// ---------------------------------------------------------------------------------------------
+// Arrival (town-square spec: residents arrive by road)
+
+function tileXZ(s: GameState, i: number): [number, number] {
+  return [i % s.map.w, Math.floor(i / s.map.w)]
+}
+
+/** Where a new resident starts: the road's entry, else the square, else their door. */
+function arrivalPoint(s: GameState, n: number, goals: number[]): { x: number; z: number; path: number[] } {
+  if (s.town.roadEntry !== null) {
+    const [x, z] = tileXZ(s, s.town.roadEntry)
+    const path = findPath(s, x, z, goals)
+    if (path) return { x, z, path }
+  }
+  const sq = squareTile(s, n)
+  if (sq !== null) {
+    const [x, z] = tileXZ(s, sq)
+    const path = findPath(s, x, z, goals)
+    if (path) return { x, z, path }
+  }
+  const [x, z] = goals.length ? tileXZ(s, goals[0] as number) : [s.map.spawnX, s.map.spawnZ]
+  return { x, z, path: [] }
+}
+
+export function spawnResident(s: GameState, home: BuildingEntity, ctx: SimContext): ResidentEntity {
   const n = s.residentsArrived++
   const name = RESIDENT_NAMES[n % RESIDENT_NAMES.length] as string
-  const goals = approachTiles(s, cottage.x, cottage.z, cottage.w, cottage.d)
-  let [sx, sz] = edgeSpawn(s, cottage.x, cottage.z)
-  let path = findPath(s, sx, sz, goals)
-  if (!path) {
-    // Unreachable from the edge (e.g. an island): appear at the door instead.
-    const g = goals[0] ?? tileIndex(s, cottage.x, cottage.z + cottage.d)
-    sx = g % s.map.w
-    sz = Math.floor(g / s.map.w)
-    path = []
-  }
+  const goals = approachTiles(s, home.x, home.z, home.w, home.d)
+  const start = arrivalPoint(s, n, goals)
   // Townsfolk never wear the same look as a mayor.
   const mayorLooks = new Set(Object.values(s.players).map((p) => p.character))
   const looks = TOWNSFOLK_MODELS.filter((m) => !mayorLooks.has(m))
   const r: ResidentEntity = {
-    id: newId(s), kind: 'resident', name,
+    id: `e${s.nextId++}`, kind: 'resident', name,
     character: looks[n % looks.length] as string,
     quirk: pick(s.rng, QUIRKS),
-    homeId: cottage.id, x: sx + 0.5, z: sz + 0.5, facing: 0,
-    job: null, offer: null, demos: {}, carrying: null,
-    task: { t: 'walk', path, step: 0, goals, nav: s.navVersion, then: idle('', RETRY) },
+    homeId: home.id, x: start.x + 0.5, z: start.z + 0.5, facing: 0,
+    workplaceId: null, pinned: false, hiredAt: 0, joblessSince: s.tick, deliveryId: null, atHome: false,
+    carrying: null,
+    task: { t: 'walk', path: start.path, step: 0, goals, nav: s.navVersion, then: idle('', 1) },
     actionsToday: 0, nappedToday: false, moving: false, acting: 0,
   }
   s.entities[r.id] = r
-  cottage.residentId = r.id
+  home.homeOf.push(r.id)
   stat(s, 'residents')
   ctx.emit({ type: 'residentArrived', id: r.id, name })
-  ctx.emit({ type: 'notice', playerId: null, text: `${name} moved into the cottage!` })
+  ctx.emit({ type: 'notice', playerId: null, text: `${name} moved into the ${BUILDINGS[home.type].name.toLowerCase()}!` })
   return r
 }
 
 system(70, (s, ctx) => {
   for (const e of Object.values(s.entities)) {
-    if (e.kind === 'building' && e.type === 'cottage' && !e.residentId) spawnResident(s, e, ctx)
+    if (e.kind !== 'building') continue
+    const capacity = BUILDINGS[e.type].home?.residents ?? 0
+    while (e.homeOf.length < capacity) spawnResident(s, e, ctx)
   }
+})
+
+onInteract('resident', (_s, p, r, ctx) => {
+  ctx.emit({ type: 'openPanel', playerId: p.id, targetId: r.id })
 })
 
 // ---------------------------------------------------------------------------------------------
-// Learning by watching
-
-onDemonstration((s, job, x, z, ctx) => {
-  if (s.unlockedJobs.includes(job)) return // already learned town-wide: assign directly instead
-  for (const r of residents(s)) {
-    if (r.job || r.offer) continue
-    if (Math.hypot(r.x - x, r.z - z) > TUNING.watchRadius) continue
-    r.demos[job] = (r.demos[job] ?? 0) + 1
-    if ((r.demos[job] ?? 0) >= TUNING.demonstrationsToLearn[job]) {
-      r.offer = job
-      ctx.emit({ type: 'offer', residentId: r.id, job })
-      ctx.emit({ type: 'notice', playerId: null, text: `${r.name}: "I can do that!"` })
-    }
-  }
-})
-
-function getResident(s: GameState, id: EntityId): ResidentEntity | null {
-  const e = s.entities[id]
-  return e && e.kind === 'resident' ? e : null
-}
-
-/** Default job parameters, so an accepted offer starts working at once. */
-function defaultJob(s: GameState, r: ResidentEntity, kind: JobKind, near: { x: number; z: number }): Job {
-  const job: Job = { kind, area: [], from: null, to: null, stallId: null }
-  if (kind === 'chopper' || kind === 'planter') job.area = tilesAround(s, Math.floor(near.x), Math.floor(near.z), 7)
-  if (kind === 'courier') {
-    const from = nearest(s, r, (e) => e.kind === 'building' && (e.type === 'sawmill' || e.type === 'crate' || e.type === 'storageShed'))
-    const to = from && nearest(s, r, (e) => e.id !== from.id && ((e.kind === 'building' && ['crate', 'storageShed', 'marketStall'].includes(e.type)) || e.kind === 'blueprint'))
-    job.from = from?.id ?? null
-    job.to = to?.id ?? null
-  }
-  if (kind === 'stallKeeper') {
-    const stall = nearest(s, r, (e) => e.kind === 'building' && e.type === 'marketStall' && !e.keeperId) as BuildingEntity | null
-    job.stallId = stall?.id ?? null
-  }
-  return job
-}
-
-function tilesAround(s: GameState, cx: number, cz: number, radius: number): number[] {
-  const out: number[] = []
-  for (let z = cz - radius; z <= cz + radius; z++) for (let x = cx - radius; x <= cx + radius; x++) {
-    if (inBounds(s, x, z) && Math.hypot(x - cx, z - cz) <= radius) out.push(tileIndex(s, x, z))
-  }
-  return out
-}
-
-function nearest(s: GameState, r: ResidentEntity, pred: (e: Entity) => boolean): Entity | null {
-  let best: Entity | null = null
-  let bd = Infinity
-  for (const e of Object.values(s.entities)) {
-    if (!pred(e)) continue
-    const d = distanceToEntity(e, r.x, r.z)
-    if (d < bd || (d === bd && best && e.id < best.id)) { bd = d; best = e }
-  }
-  return best
-}
-
-function assign(s: GameState, r: ResidentEntity, job: Job, ctx: SimContext): void {
-  // A new kind of job starts empty-handed: the old load would be lost or block the new work.
-  if (r.carrying && r.job?.kind !== job.kind) dropCarry(s, r)
-  releaseJob(s, r)
-  r.job = job
-  r.offer = null
-  if (job.kind === 'stallKeeper' && job.stallId) {
-    const stall = s.entities[job.stallId]
-    if (stall?.kind === 'building') stall.keeperId = r.id
-  }
-  r.task = idle('', 1)
-  stat(s, 'jobsAssigned')
-  ctx.emit({ type: 'jobAssigned', residentId: r.id, job: job.kind })
-}
-
-function releaseJob(s: GameState, r: ResidentEntity): void {
-  if (r.job?.kind === 'stallKeeper' && r.job.stallId) {
-    const stall = s.entities[r.job.stallId]
-    if (stall?.kind === 'building' && stall.keeperId === r.id) stall.keeperId = null
-  }
-  r.job = null
-}
-
-function acceptOffer(s: GameState, r: ResidentEntity, playerId: string, ctx: SimContext): string | void {
-  if (!r.offer) return `${r.name} has nothing to offer right now`
-  const kind = r.offer
-  if (!s.unlockedJobs.includes(kind)) s.unlockedJobs.push(kind)
-  const p = s.players[playerId]
-  assign(s, r, defaultJob(s, r, kind, p ? { x: p.x, z: p.z } : { x: r.x, z: r.z }), ctx)
-}
-
-onInteract(
-  'resident',
-  (s, p, r, ctx) => {
-    if (r.offer) return acceptOffer(s, r, p.id, ctx)
-    ctx.emit({ type: 'openPanel', playerId: p.id, targetId: r.id })
-  },
-)
-
-on('acceptOffer', (s, cmd, ctx) => {
-  const r = getResident(s, cmd.residentId)
-  if (!r) return 'No such townsperson'
-  return acceptOffer(s, r, cmd.playerId, ctx)
-})
-
-on('declineOffer', (s, cmd) => {
-  const r = getResident(s, cmd.residentId)
-  if (!r) return 'No such townsperson'
-  if (!r.offer) return 'Nothing to decline'
-  r.demos[r.offer] = 0 // stays learnable later
-  r.offer = null
-})
-
-on('assignJob', (s, cmd, ctx, p) => {
-  const r = getResident(s, cmd.residentId)
-  if (!r) return 'No such townsperson'
-  if (!s.unlockedJobs.includes(cmd.job)) return `Show someone how to be a ${JOB_NAMES[cmd.job].toLowerCase()} first`
-  assign(s, r, defaultJob(s, r, cmd.job, { x: p.x, z: p.z }), ctx)
-})
-
-on('unassignJob', (s, cmd) => {
-  const r = getResident(s, cmd.residentId)
-  if (!r) return 'No such townsperson'
-  if (!r.job) return `${r.name} has no job`
-  releaseJob(s, r)
-  if (r.carrying) dropCarry(s, r)
-  r.task = idle('', RETRY)
-})
-
-on('setWorkArea', (s, cmd) => {
-  const r = getResident(s, cmd.residentId)
-  if (!r?.job || (r.job.kind !== 'chopper' && r.job.kind !== 'planter')) return 'Only choppers and planters have work areas'
-  const tiles = [...new Set(cmd.tiles)].filter((i) => Number.isInteger(i) && i >= 0 && i < s.map.terrain.length)
-  if (!tiles.length) return 'Paint at least one tile'
-  if (tiles.length > TUNING.workAreaMaxTiles) return `Work areas can be at most ${TUNING.workAreaMaxTiles} tiles`
-  r.job.area = tiles
-  r.task = idle('', 1)
-})
-
-on('setCourierRoute', (s, cmd) => {
-  const r = getResident(s, cmd.residentId)
-  if (r?.job?.kind !== 'courier') return 'Only couriers have routes'
-  const from = s.entities[cmd.from]
-  const to = s.entities[cmd.to]
-  if (!from || from.kind !== 'building' || !['sawmill', 'crate', 'storageShed'].includes(from.type)) return 'Couriers pick up from a sawmill, crate or shed'
-  if (!to || cmd.to === cmd.from || !(to.kind === 'blueprint' || (to.kind === 'building' && ['sawmill', 'crate', 'storageShed', 'marketStall'].includes(to.type)))) {
-    return 'Couriers deliver to a blueprint, sawmill, crate, shed or market stall'
-  }
-  r.job.from = cmd.from
-  r.job.to = cmd.to
-  r.task = idle('', 1)
-})
-
-on('setStall', (s, cmd) => {
-  const r = getResident(s, cmd.residentId)
-  if (r?.job?.kind !== 'stallKeeper') return 'Only stall keepers mind stalls'
-  const stall = s.entities[cmd.stallId]
-  if (!stall || stall.kind !== 'building' || stall.type !== 'marketStall') return 'Pick a market stall'
-  if (stall.keeperId && stall.keeperId !== r.id) return 'That stall already has a keeper'
-  releaseJob(s, r)
-  r.job = { kind: 'stallKeeper', area: [], from: null, to: null, stallId: stall.id }
-  stall.keeperId = r.id
-  r.task = idle('', 1)
-})
-
-// ---------------------------------------------------------------------------------------------
-// Doing the work
+// Moving and acting
 
 function dropCarry(s: GameState, r: ResidentEntity): void {
   if (!r.carrying) return
   const { item, qty } = r.carrying
   r.carrying = null
-  const pile: PileEntity = { id: newId(s), kind: 'pile', x: r.x, z: r.z, item, qty }
+  const pile: PileEntity = { id: `e${s.nextId++}`, kind: 'pile', x: r.x, z: r.z, item, qty }
   s.entities[pile.id] = pile
 }
 
@@ -288,165 +140,183 @@ function act(targetId: EntityId | null, tile: number, action: WorkerAction): Wor
   return { t: 'act', targetId, tile, ticks: TUNING.workerActionTicks, action }
 }
 
-/** What a destination will accept, and how many. */
-function acceptsAt(_s: GameState, dest: Entity, item: ItemKind): number {
-  if (dest.kind === 'blueprint') return remainingNeeds(dest)[item] ?? 0
-  if (dest.kind !== 'building') return 0
-  switch (dest.type) {
-    case 'sawmill': return item === 'log' ? TUNING.sawmillInputCap - dest.logsIn : 0
-    case 'marketStall': return priceOf(item) !== null ? spaceFor(dest.storage, item) : 0
-    case 'crate':
-    case 'storageShed': return spaceFor(dest.storage, item)
-    default: return 0
-  }
+/** Walk to a building and act on it. */
+function goAct(s: GameState, r: ResidentEntity, b: Entity, action: WorkerAction, failReason: string): WorkerTask {
+  return walkTo(s, r, entityApproach(s, b), act(b.id, 0, action), failReason)
 }
 
-/** Items a source can hand out, as [item, qty] pairs. */
-function offeredAt(src: Entity): [ItemKind, number][] {
-  if (src.kind !== 'building') return []
-  if (src.type === 'sawmill') return src.planksOut > 0 ? [['plank', src.planksOut]] : []
-  if (src.type === 'crate' || src.type === 'storageShed') {
-    const out: [ItemKind, number][] = []
-    for (const sl of src.storage) if (sl) out.push([sl.item, sl.qty])
-    return out
-  }
-  return []
+/** Stand at a building (sawyers, keepers, couriers waiting for work). */
+function station(s: GameState, r: ResidentEntity, b: BuildingEntity, reason = ''): WorkerTask {
+  if (distanceToEntity(b, r.x, r.z) <= TUNING.interactReach - 0.3) return idle(reason)
+  return walkTo(s, r, entityApproach(s, b), idle(reason), `Can't reach the ${BUILDINGS[b.type].name.toLowerCase()}`)
 }
 
-function takeFrom(src: BuildingEntity, item: ItemKind, qty: number): number {
-  if (src.type === 'sawmill') {
-    const n = Math.min(qty, src.planksOut)
-    src.planksOut -= n
-    return n
+// ---------------------------------------------------------------------------------------------
+// Planning
+
+/** Carry a claimed delivery: fetch it, then hand it over. Null when there is nothing to carry on. */
+function continueDelivery(s: GameState, r: ResidentEntity, work: boolean): WorkerTask | null {
+  const d = findDelivery(s, r.deliveryId)
+  if (!d || d.claim?.by !== r.id) {
+    r.deliveryId = null
+    return null
   }
-  return removeItem(src.storage, item, qty)
+  if (!d.claim.picked) {
+    const src = s.entities[d.claim.from]
+    if (!work || !src) {
+      releaseClaim(s, r) // not started yet: it keeps its place for tomorrow or someone else
+      return null
+    }
+    const t = goAct(s, r, src, 'pickup', "Can't reach the pick-up")
+    if (t.t === 'idle') releaseUnreachable(s, r)
+    return t
+  }
+  const dest = s.entities[d.claim.to]
+  if (!dest) {
+    // The destination is gone: the job is over, and the goods go to storage.
+    s.deliveries = s.deliveries.filter((x) => x.id !== d.id)
+    r.deliveryId = null
+    return null
+  }
+  const t = goAct(s, r, dest, 'deliver', "Can't reach the destination")
+  if (t.t === 'idle') releaseUnreachable(s, r)
+  return t
 }
 
-function giveTo(s: GameState, dest: Entity, item: ItemKind, qty: number): number {
-  const n = Math.min(qty, acceptsAt(s, dest, item))
-  if (n <= 0) return 0
-  if (dest.kind === 'blueprint') dest.delivered[item] = (dest.delivered[item] ?? 0) + n
-  else if (dest.kind === 'building') {
-    if (dest.type === 'sawmill') feedSawmill(dest, n)
-    else addItem(dest.storage, item, n)
-  }
-  return n
-}
-
-
-function nearestTreeInArea(s: GameState, r: ResidentEntity, job: Job): TreeEntity | null {
-  const area = new Set(job.area)
-  let best: TreeEntity | null = null
+/** Put whatever is in hand away: a forester into their hut, anyone else into storage, else a pile. */
+function storeCarry(s: GameState, r: ResidentEntity, w: BuildingEntity | null): WorkerTask {
+  const c = r.carrying
+  if (!c) return idle('', 1)
+  if (w && roleOf(w) === 'forester' && roomAt(w, c.item) > 0) return goAct(s, r, w, 'deliver', "Can't reach the hut")
+  let best: BuildingEntity | null = null
   let bd = Infinity
-  for (const e of Object.values(s.entities)) {
-    if (e.kind !== 'tree' || e.stage !== 'tree' || !area.has(tileIndex(s, e.x, e.z))) continue
-    const d = Math.hypot(e.x + 0.5 - r.x, e.z + 0.5 - r.z)
-    if (d < bd) { bd = d; best = e }
+  for (const b of storages(s)) {
+    if (roomAt(b, c.item) <= 0) continue
+    const d = distanceToEntity(b, r.x, r.z)
+    if (d < bd) { bd = d; best = b }
   }
-  return best
-}
-
-/** Nearest place a chopper can drop logs: a sawmill with room, or storage with room. */
-function logSink(s: GameState, r: ResidentEntity): Entity | null {
-  return nearest(s, r, (e) => e.kind === 'building' && (e.type === 'sawmill' || e.type === 'crate' || e.type === 'storageShed') && acceptsAt(s, e, 'log') > 0)
-}
-
-function planChopper(s: GameState, r: ResidentEntity, job: Job): WorkerTask {
-  const carrying = r.carrying?.item === 'log' ? r.carrying.qty : 0
-  const tree = carrying >= CARRY_DELIVER_AT ? null : nearestTreeInArea(s, r, job)
-  if (carrying > 0 && (!tree || carrying >= CARRY_DELIVER_AT)) {
-    const sink = logSink(s, r)
-    if (!sink) return idle('Needs a sawmill or crate with room for logs')
-    return walkTo(s, r, entityApproach(s, sink), act(sink.id, 0, 'deliver'), "Can't reach the sawmill or crate")
+  if (!best || !findPath(s, Math.floor(r.x), Math.floor(r.z), entityApproach(s, best))) {
+    dropCarry(s, r) // nowhere to put it: never lost, it waits as a pile
+    return idle('', 1)
   }
-  if (!tree) return idle('No trees ready in the work area')
-  return walkTo(s, r, entityApproach(s, tree), act(tree.id, tileIndex(s, tree.x, tree.z), 'chop'), "Can't reach any trees")
+  return goAct(s, r, best, 'deliver', "Can't reach the storage")
 }
 
-function planPlanter(s: GameState, r: ResidentEntity, job: Job): WorkerTask {
-  const saplings = r.carrying?.item === 'sapling' ? r.carrying.qty : 0
-  if (saplings === 0) {
-    const area = new Set(job.area)
-    const pile = nearest(s, r, (e) => e.kind === 'pile' && e.item === 'sapling' && area.has(tileIndex(s, Math.floor(e.x), Math.floor(e.z))))
-    const store = pile ?? nearest(s, r, (e) => e.kind === 'building' && (e.type === 'crate' || e.type === 'storageShed') && countItem(e.storage, 'sapling') > 0)
-    if (!store) return idle('Needs saplings (in the work area or a crate)')
-    return walkTo(s, r, entityApproach(s, store), act(store.id, 0, 'pickup'), "Can't reach the saplings")
+function goHome(s: GameState, r: ResidentEntity): WorkerTask {
+  const home = building(s, r.homeId)
+  if (!home) return idle('', RETRY * 4)
+  if (distanceToEntity(home, r.x, r.z) <= 1.2) {
+    r.atHome = true
+    return { t: 'home' }
   }
-  let bestTile = -1
-  let bd = Infinity
-  for (const i of job.area) {
-    const x = i % s.map.w
-    const z = Math.floor(i / s.map.w)
-    if (!canPlantAt(s, x, z)) continue
-    const d = Math.hypot(x + 0.5 - r.x, z + 0.5 - r.z)
-    if (d < bd) { bd = d; bestTile = i }
+  return walkTo(s, r, entityApproach(s, home), { t: 'home' }, "Can't reach home")
+}
+
+function goToSquare(s: GameState, r: ResidentEntity): WorkerTask {
+  const tile = squareTile(s, idNum(r.id))
+  if (tile === null) return idle('', RETRY * 3)
+  const [x, z] = tileXZ(s, tile)
+  if (Math.floor(r.x) === x && Math.floor(r.z) === z) return idle('', RETRY * 3)
+  return walkTo(s, r, [tile], idle('', RETRY * 3), '')
+}
+
+/** Candidates nearest first (ties by id), so a worker can skip ones it can't reach. */
+function byDistance<T extends Entity>(list: T[], r: ResidentEntity): T[] {
+  const d = (e: T) => {
+    const [cx, cz] = entityCenter(e)
+    return Math.hypot(cx - r.x, cz - r.z)
   }
-  if (bestTile < 0) return idle('No free grass to plant on in the work area')
-  const x = bestTile % s.map.w
-  const z = Math.floor(bestTile / s.map.w)
-  return walkTo(s, r, approachTiles(s, x, z), act(null, bestTile, 'plant'), "Can't reach the planting spot")
+  return list.sort((a, b) => d(a) - d(b) || idNum(a.id) - idNum(b.id))
 }
 
-/** Could this destination ever take `item` (as opposed to being full right now)? */
-function canEverAccept(dest: Entity, item: ItemKind): boolean {
-  if (dest.kind === 'blueprint') return (remainingNeeds(dest)[item] ?? 0) > 0
-  if (dest.kind !== 'building') return false
-  switch (dest.type) {
-    case 'sawmill': return item === 'log'
-    case 'marketStall': return priceOf(item) !== null
-    case 'crate':
-    case 'storageShed': return true
-    default: return false
+const MAX_TRIES = 6 // nearest candidates tried before giving up for now
+
+function hutTreesNear(s: GameState, r: ResidentEntity, hut: BuildingEntity): TreeEntity[] {
+  return byDistance(Object.values(s.entities).filter((e): e is TreeEntity => e.kind === 'tree' && e.stage === 'tree' && inHutRadius(hut, e.x, e.z)), r)
+}
+
+function saplingPilesNear(s: GameState, r: ResidentEntity, hut: BuildingEntity): PileEntity[] {
+  return byDistance(Object.values(s.entities).filter((e): e is PileEntity =>
+    e.kind === 'pile' && e.item === 'sapling' && inHutRadius(hut, Math.floor(e.x), Math.floor(e.z))), r)
+}
+
+/** Walk to the first reachable candidate and act on it, or null if none of the nearest can be reached. */
+function firstReachable(s: GameState, r: ResidentEntity, list: Entity[], action: WorkerAction): WorkerTask | null {
+  for (const e of list.slice(0, MAX_TRIES)) {
+    const tile = e.kind === 'tree' ? tileIndex(s, e.x, e.z) : 0
+    const t = walkTo(s, r, entityApproach(s, e), act(e.id, tile, action), '')
+    if (t.t === 'walk') return t
   }
+  return null
 }
 
-function takesDeliveries(dest: Entity): boolean {
-  return dest.kind === 'blueprint' || (dest.kind === 'building' && ['sawmill', 'marketStall', 'crate', 'storageShed'].includes(dest.type))
-}
+const OUTPUT_FULL = 'Output full: build a crate'
 
-function planCourier(s: GameState, r: ResidentEntity, job: Job): WorkerTask {
-  const from = job.from ? s.entities[job.from] : undefined
-  const to = job.to ? s.entities[job.to] : undefined
-  if (!from || !to) return idle('Set a route: pick up from, deliver to')
-  if (!takesDeliveries(to)) {
-    // e.g. the route ended at a blueprint that is now a finished cottage.
-    if (r.carrying) dropCarry(s, r)
-    return idle('The destination no longer takes deliveries: set a new route')
+/** Foresters replant first, then chop within the hut's radius, storing what they gather in the hut. */
+function planForester(s: GameState, r: ResidentEntity, hut: BuildingEntity): WorkerTask {
+  const c = r.carrying
+  if (c?.item === 'sapling') {
+    const spot = hutPlantSpot(s, hut, r.x, r.z)
+    if (spot >= 0) {
+      const [x, z] = tileXZ(s, spot)
+      return walkTo(s, r, approachTiles(s, x, z), act(null, spot, 'plant'), "Can't reach the planting spot")
+    }
+    return storeCarry(s, r, hut)
   }
-  if (r.carrying && !canEverAccept(to, r.carrying.item)) dropCarry(s, r) // left over from an older route
-  if (r.carrying) {
-    if (acceptsAt(s, to, r.carrying.item) <= 0) return idle('Destination is full right now')
-    return walkTo(s, r, entityApproach(s, to), act(to.id, 0, 'deliver'), "Can't reach the destination")
+  if (c?.item === 'log') {
+    const chop = c.qty < TUNING.foresterCarryLogs ? firstReachable(s, r, hutTreesNear(s, r, hut), 'chop') : null
+    if (chop) return chop
+    if (roomAt(hut, 'log') > 0) return goAct(s, r, hut, 'deliver', "Can't reach the hut")
+    return idle(OUTPUT_FULL)
   }
-  const wanted = offeredAt(from).filter(([item]) => acceptsAt(s, to, item) > 0)
-  if (!wanted.length) return idle('Nothing to carry right now')
-  return walkTo(s, r, entityApproach(s, from), act(from.id, 0, 'pickup'), "Can't reach the pick-up spot")
+  if (c) return storeCarry(s, r, hut)
+  const canPlant = hutPlantSpot(s, hut, r.x, r.z) >= 0
+  if (canPlant || roomAt(hut, 'sapling') > 0) {
+    const gather = firstReachable(s, r, saplingPilesNear(s, r, hut), 'pickup')
+    if (gather) return gather
+  }
+  if (countItem(hut.out, 'sapling') > 0 && canPlant) return goAct(s, r, hut, 'pickup', "Can't reach the hut")
+  if (roomAt(hut, 'log') <= 0) return idle(OUTPUT_FULL)
+  const trees = hutTreesNear(s, r, hut)
+  if (!trees.length) return idle('No trees ready nearby')
+  return firstReachable(s, r, trees, 'chop') ?? idle("Can't reach any trees")
 }
 
-function planStallKeeper(s: GameState, r: ResidentEntity, job: Job): WorkerTask {
-  const stall = job.stallId ? s.entities[job.stallId] : undefined
-  if (!stall || stall.kind !== 'building') return idle('Needs a market stall')
-  if (distanceToEntity(stall, r.x, r.z) <= 1.2) return idle('', RETRY) // minding the stall
-  return walkTo(s, r, entityApproach(s, stall), idle('', RETRY), "Can't reach the stall")
-}
-
-function plan(s: GameState, r: ResidentEntity): WorkerTask {
-  const job = r.job
-  if (!job) return idle('', RETRY * 2)
-  if (r.actionsToday >= DAILY_ACTION_CAP) return idle('Done for the day', RETRY * 4)
+export function plan(s: GameState, r: ResidentEntity): WorkerTask {
+  const work = isWorkday(s)
+  // A claimed delivery comes first; once the goods are in hand it is finished even after dusk.
+  if (r.deliveryId) {
+    const t = continueDelivery(s, r, work)
+    if (t) return t
+  }
+  const w = building(s, r.workplaceId)
+  if (r.workplaceId && !w) r.workplaceId = null
+  const role = w ? roleOf(w) : null
+  if (r.carrying && !(work && role === 'forester')) return storeCarry(s, r, w)
+  if (!work) return goHome(s, r)
+  r.atHome = false
+  if (!w || !role) return goToSquare(s, r)
+  if (r.actionsToday >= TUNING.dailyActionCap) return station(s, r, w, 'Done for the day')
   // Scheduled nap (napper quirk): sit for a while after lunch, once a day.
-  const tod = timeOfDay(s)
-  if (r.quirk === 'napper' && !r.nappedToday && tod >= NAP_AT && tod < TUNING.duskAt) {
+  if (r.quirk === 'napper' && !r.nappedToday && timeOfDay(s) >= NAP_AT) {
     r.nappedToday = true
     return { t: 'nap', ticks: TUNING.napTicks }
   }
-  switch (job.kind) {
-    case 'chopper': return planChopper(s, r, job)
-    case 'planter': return planPlanter(s, r, job)
-    case 'courier': return planCourier(s, r, job)
-    case 'stallKeeper': return planStallKeeper(s, r, job)
+  if (role === 'courier') {
+    if (claimNext(s, r)) return continueDelivery(s, r, work) ?? station(s, r, w)
+    return station(s, r, w)
   }
+  // Staff fallback: carry a delivery from our own workplace that no courier took in time.
+  if (!r.carrying && claimNext(s, r, w.id)) {
+    const t = continueDelivery(s, r, work)
+    if (t) return t
+  }
+  if (role === 'forester') return planForester(s, r, w)
+  return station(s, r, w) // sawyers and keepers work by being there; production and the stall do the rest
 }
+
+// ---------------------------------------------------------------------------------------------
+// Doing
 
 function doAction(s: GameState, r: ResidentEntity, a: Extract<WorkerTask, { t: 'act' }>, ctx: SimContext): WorkerTask | null {
   const target = a.targetId ? s.entities[a.targetId] : undefined
@@ -456,11 +326,11 @@ function doAction(s: GameState, r: ResidentEntity, a: Extract<WorkerTask, { t: '
       if (!target || target.kind !== 'tree' || target.stage !== 'tree') return null
       const felled = chopTree(s, target, ctx, r.x, r.z)
       if (!felled) return act(target.id, a.tile, 'chop') // keep chopping the same tree
-      // Gather the logs that just fell.
+      // Gather the logs that just fell (saplings stay as a pile to pick up for replanting).
       for (const e of Object.values(s.entities)) {
         if (e.kind !== 'pile' || e.item !== 'log' || Math.hypot(e.x - (target.x + 0.5), e.z - (target.z + 0.5)) > 1.3) continue
-        const have = r.carrying?.item === 'log' ? r.carrying.qty : 0
         if (r.carrying && r.carrying.item !== 'log') break
+        const have = r.carrying?.qty ?? 0
         const take = Math.min(e.qty, TUNING.courierCarry - have)
         if (take <= 0) break
         r.carrying = { item: 'log', qty: have + take }
@@ -468,15 +338,17 @@ function doAction(s: GameState, r: ResidentEntity, a: Extract<WorkerTask, { t: '
         if (e.qty <= 0) delete s.entities[e.id]
       }
       stat(s, 'workerTreesFelled')
+      const hut = building(s, r.workplaceId)
+      if (hut) hut.today++
       return null
     }
     case 'plant': {
-      const x = a.tile % s.map.w
-      const z = Math.floor(a.tile / s.map.w)
+      const [x, z] = tileXZ(s, a.tile)
       if (!r.carrying || r.carrying.item !== 'sapling' || !canPlantAt(s, x, z)) return null
       plantSapling(s, x, z)
       r.carrying.qty--
       if (r.carrying.qty <= 0) r.carrying = null
+      stat(s, 'workerSaplingsPlanted')
       return null
     }
     case 'pickup': {
@@ -491,24 +363,38 @@ function doAction(s: GameState, r: ResidentEntity, a: Extract<WorkerTask, { t: '
         return null
       }
       if (target.kind !== 'building') return null
-      const job = r.job
-      const dest = job?.kind === 'courier' && job.to ? s.entities[job.to] : undefined
-      const choices = offeredAt(target).filter(([item]) => (job?.kind === 'planter' ? item === 'sapling' : dest ? acceptsAt(s, dest, item) > 0 : true))
-      const choice = choices[0]
-      if (!choice) return null
-      const [item] = choice
-      const limit = dest ? Math.min(TUNING.courierCarry, acceptsAt(s, dest, item)) : TUNING.courierCarry
-      const n = takeFrom(target, item, limit)
-      if (n > 0) r.carrying = { item, qty: n }
+      const d = findDelivery(s, r.deliveryId)
+      if (d?.claim?.by === r.id && !d.claim.picked) {
+        const n = takeFrom(target, d.item, Math.min(d.qty, TUNING.courierCarry))
+        if (n > 0) {
+          r.carrying = { item: d.item, qty: n }
+          d.claim.picked = true
+        } else releaseClaim(s, r)
+        return null
+      }
+      // A forester fetching saplings from their hut to plant.
+      if (target.type === 'foresterHut' && !r.carrying) {
+        const n = takeFrom(target, 'sapling', SAPLINGS_PER_TRIP)
+        if (n > 0) r.carrying = { item: 'sapling', qty: n }
+      }
       return null
     }
     case 'deliver': {
       if (!target || !r.carrying) return null
-      const n = giveTo(s, target, r.carrying.item, r.carrying.qty)
-      r.carrying.qty -= n
+      const given = giveTo(target, r.carrying.item, r.carrying.qty)
+      r.carrying.qty -= given
       if (r.carrying.qty <= 0) r.carrying = null
-      if (n > 0) {
-        stat(s, 'workerDeliveries')
+      const d = findDelivery(s, r.deliveryId)
+      if (d?.claim?.by === r.id && d.claim.picked && d.claim.to === target.id) {
+        completeDelivery(s, d, given)
+        r.deliveryId = null
+        if (given > 0) {
+          stat(s, 'workerDeliveries')
+          const w = building(s, r.workplaceId)
+          if (w && roleOf(w) === 'courier') w.today++
+        }
+      }
+      if (given > 0) {
         const [cx, cz] = entityCenter(target)
         ctx.emit({ type: 'deliver', x: cx, z: cz })
       }
@@ -578,7 +464,12 @@ export function tickResident(s: GameState, r: ResidentEntity, ctx: SimContext): 
     case 'walk': {
       const step = stepWalk(s, r, t)
       if (step === 'blocked') r.task = plan(s, r)
-      else if (step === 'arrived') r.task = t.then.t === 'act' ? t.then : t.then.t === 'idle' && !t.then.reason ? plan(s, r) : t.then
+      else if (step === 'arrived') {
+        if (t.then.t === 'home') {
+          r.atHome = true
+          r.task = t.then
+        } else r.task = t.then.t === 'act' ? t.then : t.then.t === 'idle' && !t.then.reason ? plan(s, r) : t.then
+      }
       return
     }
     case 'act':
@@ -595,14 +486,21 @@ export function tickResident(s: GameState, r: ResidentEntity, ctx: SimContext): 
       if (--t.ticks <= 0) r.task = plan(s, r)
       return
     case 'idle':
-      if (--t.wait <= 0) r.task = plan(s, r)
+      // Dusk interrupts waiting so everyone heads home on time.
+      if (--t.wait <= 0 || crossedTime(s, TUNING.duskAt)) r.task = plan(s, r)
+      return
+    case 'home':
+      if (isWorkday(s)) {
+        r.atHome = false
+        r.task = plan(s, r)
+      }
       return
   }
 }
 
 system(65, (s, ctx) => {
   // New day: reset the daily output budget and quirk schedules.
-  if (s.tick % TUNING.dayTicks === 0) for (const r of residents(s)) { r.actionsToday = 0; r.nappedToday = false }
+  if (crossedTime(s, 0)) for (const r of residents(s)) { r.actionsToday = 0; r.nappedToday = false }
   for (const r of residents(s)) tickResident(s, r, ctx)
 })
 
@@ -612,10 +510,19 @@ export function blockedReason(r: ResidentEntity): string | null {
 }
 
 export function residentStatus(r: ResidentEntity): string {
-  if (r.offer) return `Wants to be a ${JOB_NAMES[r.offer].toLowerCase()}`
+  if (r.atHome) return 'At home'
   if (r.task.t === 'nap') return 'Napping'
   const blocked = blockedReason(r)
   if (blocked) return blocked
-  if (!r.job) return 'Watching you work'
-  return r.task.t === 'walk' ? (r.carrying ? `Carrying ${r.carrying.qty} ${ITEMS[r.carrying.item].name.toLowerCase()}` : 'On the way') : 'Working'
+  if (r.carrying) return `Carrying ${r.carrying.qty} ${ITEMS[r.carrying.item].name.toLowerCase()}${r.carrying.qty === 1 ? '' : 's'}`
+  if (!r.workplaceId) return 'Looking for work'
+  if (r.deliveryId) return 'Fetching goods'
+  return r.task.t === 'walk' ? 'On the way' : 'Working'
 }
+
+/** Townsfolk's home, for the UI. */
+export function homeOf(s: GameState, r: ResidentEntity): BuildingEntity | null {
+  return building(s, r.homeId)
+}
+
+export { townSquare }

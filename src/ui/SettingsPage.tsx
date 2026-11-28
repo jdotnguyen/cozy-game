@@ -1,0 +1,118 @@
+// The Settings page: "This device" settings kept in the browser, and "This town" settings kept in
+// the town's save and changed through sim commands (settings spec; design.md, Decision 13).
+import { useState } from 'react'
+import { jsonEqual, useSession, useSimSelector } from '../game/hooks'
+import { DEFAULT_PREFS, setPrefs, usePrefs, type Prefs } from '../game/settings'
+import type { WorldSettings } from '../sim'
+import { TOWN_SETTINGS, type TownSetting } from '../sim/townSettings'
+
+interface DeviceSetting {
+  key: keyof Prefs
+  label: string
+  description: string
+  kind: 'range' | 'boolean'
+}
+
+export const DEVICE_SETTINGS: readonly DeviceSetting[] = [
+  { key: 'musicVolume', kind: 'range', label: 'Music volume', description: 'How loud the background music plays.' },
+  { key: 'sfxVolume', kind: 'range', label: 'Sound effects volume', description: 'How loud chopping, building and coin sounds play.' },
+  {
+    key: 'ambientOcclusion', kind: 'boolean', label: 'Soft shadows between objects',
+    description: 'Gentle shading where objects meet (ambient occlusion). Turn off on slower computers.',
+  },
+]
+
+const pct = (v: number) => `${Math.round(v * 100)}%`
+const fmtDefault = (v: number | boolean, unit = '') => (typeof v === 'boolean' ? (v ? 'on' : 'off') : `${v}${unit}`)
+
+function Row({ label, description, def, isDefault, onReset, children }: {
+  label: string; description: string; def: string; isDefault: boolean; onReset: () => void; children: React.ReactNode
+}) {
+  return (
+    <div className="setting">
+      <div className="head">
+        <span className="grow">{label}</span>
+        {children}
+        <button type="button" disabled={isDefault} title={`Reset to ${def}`} onClick={onReset}>Reset</button>
+      </div>
+      <div className="desc">{description} Default: {def}.</div>
+    </div>
+  )
+}
+
+/** Controls for the town settings, used by the Settings page and the new-town screen. */
+export function TownSettingControls({ values, onChange }: { values: WorldSettings; onChange: (key: string, value: number | boolean) => void }) {
+  const control = (d: TownSetting) => {
+    if (d.kind === 'boolean') {
+      const v = d.get(values)
+      return <input type="checkbox" aria-label={d.label} checked={v} onChange={(e) => onChange(d.key, e.target.checked)} />
+    }
+    const v = d.get(values)
+    return (
+      <>
+        <input type="range" aria-label={d.label} min={d.min} max={d.max} step={d.step} value={v} onChange={(e) => onChange(d.key, Number(e.target.value))} />
+        <span style={{ minWidth: 40, textAlign: 'right' }}>{v}{d.unit}</span>
+      </>
+    )
+  }
+  return (
+    <>
+      {TOWN_SETTINGS.map((d) => (
+        <Row key={d.key} label={d.label} description={d.description} def={fmtDefault(d.default, d.kind === 'number' ? d.unit : '')}
+          isDefault={d.get(values) === d.default} onReset={() => onChange(d.key, d.default)}>
+          {control(d)}
+        </Row>
+      ))}
+    </>
+  )
+}
+
+export function SettingsPage({ onClose }: { onClose: () => void }) {
+  const session = useSession()
+  const prefs = usePrefs()
+  const town = useSimSelector((s) => s.settings, jsonEqual)
+  const [tab, setTab] = useState<'device' | 'town'>('device')
+  const setTown = (key: string, value: number | boolean) => {
+    session.send({ type: 'setTownSetting', key, value })
+    if (key === 'showNotebook') session.setUi({ notebookOpen: !!value })
+  }
+  return (
+    <div className="card settings col" role="dialog" aria-label="Settings">
+      <h2 style={{ margin: 0 }}>Settings</h2>
+      <div className="tabs" role="tablist">
+        <button type="button" role="tab" aria-selected={tab === 'device'} className={tab === 'device' ? 'on' : ''} onClick={() => setTab('device')}>This device</button>
+        <button type="button" role="tab" aria-selected={tab === 'town'} className={tab === 'town' ? 'on' : ''} onClick={() => setTab('town')}>This town</button>
+      </div>
+      {tab === 'device' ? (
+        <>
+          <div className="desc" style={{ fontSize: 12 }}>Kept in this browser, for every town.</div>
+          {DEVICE_SETTINGS.map((d) => {
+            const v = prefs[d.key]
+            const def = DEFAULT_PREFS[d.key]
+            return (
+              <Row key={d.key} label={d.label} description={d.description} def={typeof def === 'number' ? pct(def) : fmtDefault(def)}
+                isDefault={v === def} onReset={() => setPrefs({ [d.key]: def } as Partial<Prefs>)}>
+                {d.kind === 'range' ? (
+                  <>
+                    <input type="range" aria-label={d.label} min={0} max={1} step={0.05} value={v as number} onChange={(e) => setPrefs({ [d.key]: Number(e.target.value) } as Partial<Prefs>)} />
+                    <span style={{ minWidth: 40, textAlign: 'right' }}>{pct(v as number)}</span>
+                  </>
+                ) : (
+                  <input type="checkbox" aria-label={d.label} checked={v as boolean} onChange={(e) => setPrefs({ [d.key]: e.target.checked } as Partial<Prefs>)} />
+                )}
+              </Row>
+            )
+          })}
+        </>
+      ) : (
+        <>
+          <div className="desc" style={{ fontSize: 12 }}>Saved with this town, and kept in exported saves.</div>
+          <TownSettingControls values={town} onChange={setTown} />
+        </>
+      )}
+      <div className="row end">
+        <button type="button" className="primary" onClick={onClose}>Done</button>
+      </div>
+    </div>
+  )
+}

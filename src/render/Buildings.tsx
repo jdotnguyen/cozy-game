@@ -2,13 +2,16 @@ import { useFrame } from '@react-three/fiber'
 import { memo, useEffect, useRef } from 'react'
 import * as THREE from 'three'
 import { COTTAGE_MODELS, type CompositeId } from '../assets/manifest'
+import { PALETTE } from '../assets/palette'
 import { jsonEqual, useSession, useSimSelector } from '../game/hooks'
 import type { BuildingType, GameState } from '../sim'
 import { ISO_OFFSET } from './IsoCamera'
 import { NightLight } from './Lighting'
+import { BUILDINGS } from '../sim/buildings'
+import { openManage } from '../game/manage'
 import { Composite, Model } from './models'
 
-export const BUILDING_VISUAL: Record<BuildingType, CompositeId | 'cottage'> = {
+export const BUILDING_VISUAL: Record<BuildingType, CompositeId | 'cottage' | 'townhouse'> = {
   sawmill: 'sawmill',
   marketStall: 'marketStall',
   carpentryBench: 'carpentryBench',
@@ -20,6 +23,10 @@ export const BUILDING_VISUAL: Record<BuildingType, CompositeId | 'cottage'> = {
   bench: 'bench',
   birdhouse: 'birdhouse',
   fence: 'fenceSection',
+  foresterHut: 'foresterHut',
+  courierPost: 'courierPost',
+  townhouse: 'townhouse',
+  townSquare: 'townSquare',
 }
 
 /** Our rotation is quarter turns clockwise seen from above; three.js yaw is counter-clockwise. */
@@ -33,6 +40,25 @@ export function BuildingVisual({ type, variant, lightOn = true }: { type: Buildi
         <Model id={COTTAGE_MODELS[variant % COTTAGE_MODELS.length] ?? 'houseH'} />
         {/* lit windows after dusk */}
         {lightOn && <NightLight position={[0, 0.9, 1.7]} color="#ffcf8a" intensity={4} distance={5} />}
+      </>
+    )
+  }
+  if (v === 'townhouse') {
+    return (
+      <>
+        <Model id="houseTwoStorey" />
+        {lightOn && <NightLight position={[0, 1.6, 1.7]} color="#ffcf8a" intensity={5} distance={6} />}
+      </>
+    )
+  }
+  if (v === 'townSquare') {
+    return (
+      <>
+        <mesh rotation-x={-Math.PI / 2} position={[0, 0.012, 0]} receiveShadow>
+          <planeGeometry args={[2.96, 2.96]} />
+          <meshStandardMaterial color={PALETTE.road} roughness={0.95} />
+        </mesh>
+        <Composite id={v} lightOn={lightOn} />
       </>
     )
   }
@@ -52,6 +78,7 @@ interface BuildingInfo {
 export const occluders = new Map<string, THREE.Object3D>()
 
 const BuildingNode = memo(function BuildingNode({ b }: { b: BuildingInfo & { w: number; d: number } }) {
+  const session = useSession()
   const ref = useRef<THREE.Group>(null)
   useEffect(() => {
     const g = ref.current
@@ -61,7 +88,17 @@ const BuildingNode = memo(function BuildingNode({ b }: { b: BuildingInfo & { w: 
     return () => void occluders.delete(b.id)
   }, [b.id])
   return (
-    <group ref={ref} position={[b.x + b.w / 2, 0, b.z + b.d / 2]} rotation-y={rotToYaw(b.rot)} name={`building-${b.id}`}>
+    <group
+      ref={ref}
+      position={[b.x + b.w / 2, 0, b.z + b.d / 2]}
+      rotation-y={rotToYaw(b.rot)}
+      name={`building-${b.id}`}
+      onClick={(e) => {
+        if (session.ui.mode.kind !== 'play' || !BUILDINGS[b.type].workplace) return
+        e.stopPropagation()
+        openManage(session, b.id)
+      }}
+    >
       <BuildingVisual type={b.type} variant={b.variant} />
     </group>
   )

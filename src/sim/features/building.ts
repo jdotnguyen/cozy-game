@@ -4,7 +4,7 @@
 import { BUILDINGS, rotatedSize } from '../buildings'
 import { on } from '../commands'
 import { buildingEntity, makeBuilding } from '../construct'
-import { demonstrate, stat } from '../hooks'
+import { stat } from '../hooks'
 import { addItem, countItem, removeItem, spaceFor } from '../inventory'
 import { nextInt } from '../rng'
 import type { SimContext } from '../sim'
@@ -43,7 +43,7 @@ export function placementProblem(s: GameState, type: BuildingType, x: number, z:
   // Don't trap characters inside the footprint.
   const inside = (px: number, pz: number) => px > x - 0.2 && px < x + w + 0.2 && pz > z - 0.2 && pz < z + d + 0.2
   for (const p of Object.values(s.players)) if (inside(p.x, p.z)) return 'Someone is standing there'
-  for (const e of Object.values(s.entities)) if (e.kind === 'resident' && inside(e.x, e.z)) return 'Someone is standing there'
+  for (const e of Object.values(s.entities)) if (e.kind === 'resident' && !e.atHome && inside(e.x, e.z)) return 'Someone is standing there'
   return null
 }
 
@@ -124,7 +124,6 @@ onInteract('blueprint', (s, p, b, ctx) => {
   startActing(p, 6)
   stat(s, 'delivered', n)
   ctx.emit({ type: 'deliver', x: b.x + b.w / 2, z: b.z + b.d / 2 })
-  demonstrate(s, 'courier', b.x + b.w / 2, b.z + b.d / 2, ctx)
   if (p.carried && countItem(p.backpack, p.carried) === 0) p.carried = p.backpack.find(Boolean)?.item ?? null
 })
 
@@ -215,8 +214,17 @@ function removeBuildingEntity(s: GameState, b: BuildingEntity): void {
 // ---------------------------------------------------------------------------------------------
 // Painting paths and flowerbeds.
 
-function floorCost(kind: 'path' | 'flowerbed'): Partial<Record<ItemKind, number>> {
-  return kind === 'path' ? TUNING.pathCost : TUNING.flowerbedCost
+type FloorKind = 'path' | 'flowerbed' | 'road'
+
+const FLOOR_OF: Record<FloorKind, number> = { path: Floor.Path, flowerbed: Floor.Flowerbed, road: Floor.Road }
+
+function kindOfFloor(f: number): FloorKind | null {
+  return f === Floor.Path ? 'path' : f === Floor.Flowerbed ? 'flowerbed' : f === Floor.Road ? 'road' : null
+}
+
+/** Paths and the road cost the same (town-square spec: like paths). */
+function floorCost(kind: FloorKind): Partial<Record<ItemKind, number>> {
+  return kind === 'flowerbed' ? TUNING.flowerbedCost : TUNING.pathCost
 }
 
 function paintable(s: GameState, i: number): boolean {
@@ -233,32 +241,41 @@ function isFloorFriendly(e: Entity | undefined): boolean {
 }
 
 /** Give a floor tile's materials back to the player (any overflow drops at their feet). */
-function refundFloor(s: GameState, p: Player, kind: 'path' | 'flowerbed'): void {
+function refundFloor(s: GameState, p: Player, kind: FloorKind): void {
   for (const [item, n] of Object.entries(floorCost(kind)) as [ItemKind, number][]) {
     const added = addItem(p.backpack, item, n)
     if (added < n) dropPile(s, p.x, p.z, item, n - added)
   }
 }
 
+/** Take a floor off a tile, refunding it and its charm. */
+function clearFloor(s: GameState, p: Player, i: number): void {
+  const kind = kindOfFloor(s.map.floor[i] as number)
+  if (!kind) return
+  refundFloor(s, p, kind)
+  if (kind === 'flowerbed') s.charm -= TUNING.flowerbedCharm
+  s.map.floor[i] = Floor.None
+}
+
+export const ROAD_ENTRY_NOTICE = 'The road always starts here'
+
 on('paintFloor', (s, cmd, ctx, p) => {
-  const tiles = [...new Set(cmd.tiles)].filter((i) => Number.isInteger(i) && i >= 0 && i < s.map.terrain.length)
+  let tiles = [...new Set(cmd.tiles)].filter((i) => Number.isInteger(i) && i >= 0 && i < s.map.terrain.length)
   if (tiles.length === 0) return 'Nothing to paint'
+  // The road's entry tile on the map edge is fixed (town-square spec).
+  if (s.town.roadEntry !== null && tiles.includes(s.town.roadEntry)) {
+    tiles = tiles.filter((i) => i !== s.town.roadEntry)
+    if (tiles.length === 0) return ROAD_ENTRY_NOTICE
+  }
   if (cmd.floor === 'none') {
-    let removed = 0
-    for (const i of tiles) {
-      const f = s.map.floor[i]
-      if (f === Floor.None || !isOwned(s, ...tileXZ(s, i))) continue
-      const kind = f === Floor.Path ? 'path' : 'flowerbed'
-      refundFloor(s, p, kind)
-      if (kind === 'flowerbed') s.charm -= TUNING.flowerbedCharm
-      s.map.floor[i] = Floor.None
-      removed++
-    }
-    if (!removed) return 'Nothing to remove there'
+    const todo = tiles.filter((i) => s.map.floor[i] !== Floor.None && isOwned(s, ...tileXZ(s, i)))
+    if (!todo.length) return 'Nothing to remove there'
+    for (const i of todo) clearFloor(s, p, i)
     s.navVersion++
     return
   }
-  const target = cmd.floor === 'path' ? Floor.Path : Floor.Flowerbed
+  const target = FLOOR_OF[cmd.floor]
+  if (target === undefined) return 'Unknown floor'
   const todo = tiles.filter((i) => s.map.floor[i] !== target && paintable(s, i))
   if (todo.length === 0) return 'Nothing to paint there'
   // Check the whole cost up front: all or nothing.
@@ -270,16 +287,12 @@ on('paintFloor', (s, cmd, ctx, p) => {
   }
   for (const [item, n] of Object.entries(cost) as [ItemKind, number][]) removeItem(p.backpack, item, n * todo.length)
   for (const i of todo) {
-    // Painting over the other floor gives its materials back, like the Remove brush.
-    if (s.map.floor[i] === Floor.Path) refundFloor(s, p, 'path')
-    if (s.map.floor[i] === Floor.Flowerbed) {
-      refundFloor(s, p, 'flowerbed')
-      s.charm -= TUNING.flowerbedCharm
-    }
+    // Painting over another floor gives its materials back, like the Remove brush.
+    clearFloor(s, p, i)
     s.map.floor[i] = target
     if (target === Floor.Flowerbed) s.charm += TUNING.flowerbedCharm
   }
-  stat(s, cmd.floor === 'path' ? 'pathTiles' : 'flowerbeds', todo.length)
+  stat(s, cmd.floor === 'path' ? 'pathTiles' : cmd.floor === 'road' ? 'roadTiles' : 'flowerbeds', todo.length)
   s.navVersion++
   const [x, z] = tileXZ(s, todo[0] as number)
   ctx.emit({ type: 'place', x: x + 0.5, z: z + 0.5 })

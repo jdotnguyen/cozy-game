@@ -1,0 +1,47 @@
+# settings Specification
+
+## Purpose
+One place for the player's options: settings that belong to this browser, and settings that belong to a town and travel with its save.
+
+## Requirements
+
+### Requirement: Settings page with two tabs
+The pause menu SHALL open a Settings page with two tabs:
+- **This device:** music volume, sound-effects volume and ambient occlusion
+- **This town:** courier fallback delay, morning rebalancing and Notebook visibility
+
+#### Scenario: Open settings
+- **WHEN** the player pauses and chooses Settings
+- **THEN** the Settings page opens on the This device tab, and the This town tab is one click away
+
+### Requirement: Explained settings with defaults
+Every setting SHALL show a one-line description and its default value, and SHALL have a control that resets it to that default.
+
+#### Scenario: Reset one setting
+- **WHEN** the player has set the courier fallback delay to 90 seconds and presses its reset
+- **THEN** it returns to its default of 30 seconds
+
+### Requirement: Device settings stay on the device
+This device settings SHALL be stored in the browser and apply to every town played in it. They SHALL NOT be part of any save.
+
+#### Scenario: Another town
+- **WHEN** the player lowers the music volume and then opens a different town
+- **THEN** the music is still at the lowered volume
+
+### Requirement: Town settings belong to the town
+This town settings SHALL be stored in the town's save, travel with an exported save, and change the game only through simulation commands. The courier fallback delay SHALL range from 10 to 120 seconds, with a default of 30. Morning rebalancing SHALL default to on.
+
+#### Scenario: Exported town keeps its settings
+- **WHEN** a town with rebalancing turned off is exported and imported
+- **THEN** the imported town still has rebalancing off
+
+#### Scenario: Out of range
+- **WHEN** a command sets the courier fallback delay to 5 seconds
+- **THEN** it is rejected, and the setting is unchanged
+
+### Requirement: Town settings when creating a town
+The new-town screen SHALL have a collapsed "Advanced" section with the same This town settings, their descriptions and defaults. Values chosen there SHALL apply to the new town.
+
+#### Scenario: Set before starting
+- **WHEN** the player opens Advanced, turns morning rebalancing off and starts the town
+- **THEN** the new town starts with morning rebalancing off

@@ -56,10 +56,15 @@ export function isWalkable(s: GameState, x: number, z: number): boolean {
   return !blocksWalking(occupantAt(s, x, z))
 }
 
-/** Movement speed multiplier for a tile (paths are faster). */
+/** Paths and the road are faster ground. */
+export function isFastFloor(f: number | undefined): boolean {
+  return f === Floor.Path || f === Floor.Road
+}
+
+/** Movement speed multiplier for a tile (paths and the road are faster). */
 export function tileSpeed(s: GameState, x: number, z: number): number {
   if (!inBounds(s, x, z)) return 1
-  return s.map.floor[tileIndex(s, x, z)] === Floor.Path ? TUNING.pathSpeedMultiplier : 1
+  return isFastFloor(s.map.floor[tileIndex(s, x, z)]) ? TUNING.pathSpeedMultiplier : 1
 }
 
 export function newId(s: GameState): EntityId {

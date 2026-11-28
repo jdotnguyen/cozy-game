@@ -107,3 +107,14 @@ describe('determinism', () => {
     expect(serialize(ref.getState())).toBe(serialize(slow.state))
   })
 })
+
+describe('flush', () => {
+  it('applies queued commands without advancing time', () => {
+    const sim = makeSim()
+    const tick = sim.getState().tick
+    sim.submit({ type: 'setTownSetting', playerId: P, key: 'courierFallbackSecs', value: 60 })
+    sim.flush()
+    expect(sim.getState().settings.rules.courierFallbackSecs).toBe(60)
+    expect(sim.getState().tick).toBe(tick)
+  })
+})

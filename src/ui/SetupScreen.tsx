@@ -4,6 +4,8 @@ import { defaultSettings, newGame, type MapSize, type WorldSettings } from '../s
 import { CHARACTER_LABELS } from './characters'
 import { MapPreview } from './MapPreview'
 import { normalizeSeed, randomSeed } from './seeds'
+import { TownSettingControls } from './SettingsPage'
+import { applyTownSetting } from '../sim/townSettings'
 
 const SIZES: { id: MapSize; label: string }[] = [
   { id: 'small', label: 'Small' },
@@ -84,10 +86,19 @@ export function SetupScreen({ onStart, onBack }: { onStart: (settings: WorldSett
               <input type="checkbox" checked={settings.everythingUnlocked} onChange={(e) => set({ everythingUnlocked: e.target.checked })} />
               Start with everything unlocked
             </label>
-            <label className="check">
-              <input type="checkbox" checked={settings.notebookHidden} onChange={(e) => set({ notebookHidden: e.target.checked })} />
-              Hide the Mayor's Notebook at start
-            </label>
+            <details className="advanced">
+              <summary>Advanced</summary>
+              <TownSettingControls
+                values={settings}
+                onChange={(key, value) =>
+                  setSettings((prev) => {
+                    const next = { ...prev, rules: { ...prev.rules } }
+                    applyTownSetting(next, key, value)
+                    return next
+                  })
+                }
+              />
+            </details>
           </div>
         </div>
         <div className="row end">

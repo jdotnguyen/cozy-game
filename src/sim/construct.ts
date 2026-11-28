@@ -1,6 +1,7 @@
 // Creating finished buildings (from completed blueprints, decorations placed from the backpack, or tests).
 import { BUILDINGS, rotatedSize } from './buildings'
 import { emptySlots } from './inventory'
+import { TUNING } from './tuning'
 import type { BuildingEntity, BuildingType, GameState, Rotation } from './types'
 import { addEntity, newId } from './world'
 
@@ -12,7 +13,11 @@ export function buildingEntity(id: string, type: BuildingType, x: number, z: num
     id, kind: 'building', type, x, z, rot, w, d, variant,
     storage: emptySlots(def.storageSlots ?? 0),
     logsIn: 0, planksOut: 0, sawdust: 0, progress: 0, craft: null,
-    residentId: null, keeperId: null, requests: [], requestRefill: 0,
+    homeOf: [], staff: [], staffLimit: def.workplace?.slots ?? 0, workload: 0,
+    out: emptySlots(type === 'foresterHut' ? TUNING.hutOutSlots : 0),
+    sells: type === 'marketStall' ? ['plank'] : [],
+    today: 0, yesterday: 0,
+    requests: [], requestRefill: 0,
   }
 }
 

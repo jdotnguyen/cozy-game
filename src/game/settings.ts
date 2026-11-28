@@ -9,14 +9,14 @@ export interface Prefs {
 }
 
 const KEY = 'cozy-town:prefs'
-const DEFAULTS: Prefs = { musicVolume: 0.5, sfxVolume: 0.7, ambientOcclusion: true }
+export const DEFAULT_PREFS: Prefs = { musicVolume: 0.5, sfxVolume: 0.7, ambientOcclusion: true }
 
 function load(): Prefs {
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(KEY) : null
-    return raw ? { ...DEFAULTS, ...(JSON.parse(raw) as Partial<Prefs>) } : { ...DEFAULTS }
+    return raw ? { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<Prefs>) } : { ...DEFAULT_PREFS }
   } catch {
-    return { ...DEFAULTS }
+    return { ...DEFAULT_PREFS }
   }
 }
 

@@ -39,7 +39,7 @@ Blueprints, paths and flowerbeds SHALL be placeable only on owned land. Gatherin
 - **THEN** the logs are collected normally
 
 ### Requirement: Everything-unlocked option
-The setup screen SHALL offer a "Start with everything unlocked" option. With it, all land is owned from the start, every building is in the build menu, and every job can be assigned without teaching it first.
+The setup screen SHALL offer a "Start with everything unlocked" option. With it, all land is owned from the start, and every building is in the build menu.
 
 #### Scenario: Sandbox start
 - **WHEN** a town is created with the option enabled
@@ -47,4 +47,4 @@ The setup screen SHALL offer a "Start with everything unlocked" option. With it,
 
 #### Scenario: Sandbox build menu and jobs
 - **WHEN** a town is created with the option enabled
-- **THEN** every building is unlocked in the build menu and every job is available to assign
+- **THEN** every building, including the workplaces and the townhouse, is unlocked in the build menu, and any resident can be assigned to any workplace

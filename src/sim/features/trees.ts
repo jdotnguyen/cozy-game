@@ -1,6 +1,6 @@
 // Forestry: chopping, stumps regrowing through a sapling stage, planting saplings; and mining
 // rock outcrops for stone (wood-production spec).
-import { demonstrate, stat } from '../hooks'
+import { stat } from '../hooks'
 import { removeItem } from '../inventory'
 import { chance } from '../rng'
 import type { SimContext } from '../sim'
@@ -38,10 +38,7 @@ onInteract(
   'tree',
   (s, p, t, ctx) => {
     startActing(p, 7)
-    if (chopTree(s, t, ctx, p.x, p.z)) {
-      stat(s, 'treesFelled')
-      demonstrate(s, 'chopper', t.x + 0.5, t.z + 0.5, ctx)
-    }
+    if (chopTree(s, t, ctx, p.x, p.z)) stat(s, 'treesFelled')
   },
   (_s, _p, t) => t.stage === 'tree',
 )
@@ -89,7 +86,7 @@ onInteractNothing((s, p, ctx) => {
   plantSapling(s, x, z)
   startActing(p, 7)
   stat(s, 'saplingsPlanted')
-  demonstrate(s, 'planter', x + 0.5, z + 0.5, ctx)
+  void ctx
 })
 
 /** Does any player's or resident's footprint overlap tile (x, z)? */

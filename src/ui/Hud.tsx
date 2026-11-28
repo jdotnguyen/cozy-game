@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { jsonEqual, useSession, useSimSelector, useUi } from '../game/hooks'
-import { setPrefs, usePrefs } from '../game/settings'
+import { SettingsPage } from './SettingsPage'
 import { ITEMS } from '../sim'
 import { GOALS, visibleGoals } from '../sim/features/notebook'
 import { clockText, dayNumber, phaseOf, timeOfDay } from '../sim/time'
@@ -101,7 +101,7 @@ export function NotebookPanel() {
         </div>
       ))}
       <div className="key-help">
-        WASD move · E use · B build · 1–8 pick slot · X drop · N notebook · Esc pause
+        WASD move · E use · F manage · B build · J jobs · 1–8 pick slot · X drop · N notebook · Esc pause
       </div>
     </aside>
   )
@@ -134,10 +134,16 @@ export function Notices() {
 export function PauseMenu({ onExport, onQuit }: { onExport: () => void; onQuit: () => void }) {
   const session = useSession()
   const paused = useUi((u) => u.paused)
-  const notebookOpen = useUi((u) => u.notebookOpen)
-  const prefs = usePrefs()
+  const settingsOpen = useUi((u) => u.settingsOpen)
   const [exported, setExported] = useState(false)
   if (!paused) return null
+  if (settingsOpen) {
+    return (
+      <div className="overlay">
+        <SettingsPage onClose={() => session.setUi({ settingsOpen: false })} />
+      </div>
+    )
+  }
   return (
     <div className="overlay" role="dialog" aria-label="Paused">
       <div className="card pause col">
@@ -145,29 +151,9 @@ export function PauseMenu({ onExport, onQuit }: { onExport: () => void; onQuit: 
         <button type="button" className="primary" onClick={() => session.setUi({ paused: false })}>
           Resume
         </button>
-        <label className="slider">
-          Music volume
-          <input type="range" min={0} max={1} step={0.05} value={prefs.musicVolume} onChange={(e) => setPrefs({ musicVolume: Number(e.target.value) })} />
-        </label>
-        <label className="slider">
-          Sound effects volume
-          <input type="range" min={0} max={1} step={0.05} value={prefs.sfxVolume} onChange={(e) => setPrefs({ sfxVolume: Number(e.target.value) })} />
-        </label>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={notebookOpen}
-            onChange={(e) => {
-              session.setUi({ notebookOpen: e.target.checked })
-              session.send({ type: 'setNotebookHidden', hidden: !e.target.checked })
-            }}
-          />
-          Show the Mayor's Notebook
-        </label>
-        <label className="check">
-          <input type="checkbox" checked={prefs.ambientOcclusion} onChange={(e) => setPrefs({ ambientOcclusion: e.target.checked })} />
-          Soft shadows between objects (ambient occlusion)
-        </label>
+        <button type="button" onClick={() => session.setUi({ settingsOpen: true })}>
+          Settings
+        </button>
         <button
           type="button"
           onClick={() => {

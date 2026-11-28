@@ -281,6 +281,44 @@ export const COMPOSITES = {
     ],
     light: { pos: [0, 2.0, 0], color: '#ffd28a', intensity: 6, distance: 6 },
   },
+  // Workplaces from change 1 (art-and-audio spec: small structures assembled from kit pieces).
+  foresterHut: {
+    footprint: [2, 2],
+    pieces: [
+      { model: 'structure', pos: [0.15, 0, -0.15], scale: [1.4, 1.35, 1.4] },
+      { model: 'structureRoof', pos: [0.15, 1.35, -0.15], scale: [0.95, 0.75, 0.95] },
+      { model: 'workbench', pos: [0.2, 0, -0.2], scale: 1.4 },
+      { model: 'log', pos: [-0.65, 0.12, 0.55], yaw: Math.PI / 2, scale: 0.5 },
+      { model: 'log', pos: [-0.65, 0.34, 0.55], yaw: Math.PI / 2, scale: 0.45 },
+      { model: 'itemWood', pos: [0.55, 0, 0.65], scale: 1.1 },
+      { model: 'axe', pos: [0.25, 0.95, -0.2], yaw: 0.9, scale: 1.4 },
+    ],
+  },
+  courierPost: {
+    footprint: [2, 2],
+    pieces: [
+      { model: 'structure', pos: [0, 0, -0.2], scale: [1.8, 1.3, 1.2] },
+      { model: 'structureCanvas', pos: [0, 0, -0.2], scale: [1.8, 1.3, 1.2] },
+      { model: 'boxLarge', pos: [-0.45, 0, -0.35], scale: 1.1 },
+      { model: 'box', pos: [0.35, 0, -0.4], scale: 1.1 },
+      { model: 'box', pos: [0.4, 0.42, -0.4], scale: 0.9, yaw: 0.4 },
+      { model: 'barrel', pos: [0.75, 0, 0.6], scale: 0.85 },
+      { model: 'signpostSingle', pos: [-0.75, 0, 0.7], scale: 1.6 },
+    ],
+  },
+  // The paving is drawn as one flat slab by the renderer (Buildings.tsx); these are what stands on it.
+  townSquare: {
+    footprint: [3, 3],
+    pieces: [
+      { model: 'nature/statue_obelisk', pos: [0, 0, 0], scale: 0.55 },
+      { model: 'coaster/bench', pos: [0, 0, -1.15], scale: 0.9 },
+      { model: 'coaster/bench', pos: [0, 0, 1.15], yaw: Math.PI, scale: 0.9 },
+      { model: 'planter', pos: [-1.1, 0, -1.1], scale: 0.8 },
+      { model: 'planter', pos: [1.1, 0, 1.1], scale: 0.8 },
+      { model: 'flowerYellow', pos: [-1.1, 0.24, -1.1], scale: 0.6 },
+      { model: 'flowerRed', pos: [1.1, 0.24, 1.1], scale: 0.6 },
+    ],
+  },
   flowerbed: {
     footprint: [1, 1],
     pieces: [

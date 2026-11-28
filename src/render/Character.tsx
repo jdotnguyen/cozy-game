@@ -72,7 +72,12 @@ export function AnimatedCharacter({ model, read, local = false, onHead = false, 
     const s = session.state()
     const pose = read(s)
     const g = root.current
-    if (!pose || !g) return
+    if (!g) return
+    g.visible = !!pose // e.g. residents indoors at night
+    if (!pose) {
+      snap.current = null
+      return
+    }
     // Interpolate between ticks.
     if (!snap.current) snap.current = { tick: s.tick, prev: [pose.x, pose.z], curr: [pose.x, pose.z] }
     const sn = snap.current

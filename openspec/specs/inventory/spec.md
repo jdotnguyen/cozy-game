@@ -25,10 +25,10 @@ When an item cannot fit in the backpack, it SHALL stay in the world, and the pla
 - **THEN** the planks stay on the ground and a backpack-full notice appears
 
 ### Requirement: Storage crates
-Storage crates SHALL be buildable. Each crate holds items in its own slots, and players and couriers can deposit into or withdraw from it.
+Storage crates SHALL be buildable. Each crate holds items in its own slots, and players and couriers can deposit into or withdraw from it. Pressing E at a crate SHALL deposit the highlighted backpack slot. If that slot is empty, it deposits the item most recently picked up. With nothing to deposit, it opens the crate.
 
 #### Scenario: Deposit into crate
-- **WHEN** the player interacts with a crate while carrying logs
+- **WHEN** the player's highlighted slot holds logs and they interact with a crate
 - **THEN** the logs move from the backpack into the crate
 
 #### Scenario: Withdraw from crate
@@ -41,3 +41,10 @@ The player SHALL be able to drop a stack from the backpack onto the ground as a 
 #### Scenario: Drop stack
 - **WHEN** the player drops a stack of 10 stones
 - **THEN** a pile of 10 stones appears beside the character and can be picked up again
+
+### Requirement: Buildings take what they need
+Pressing E at a building that needs particular items SHALL hand over every item it needs from anywhere in the backpack, whichever slot is highlighted, and leave everything else. Such buildings are a blueprint, a sawmill (logs) and a forester's hut (saplings).
+
+#### Scenario: Blueprint takes its materials
+- **WHEN** a cottage blueprint still needs planks and stone, and the highlighted slot holds logs while other slots hold planks and stone
+- **THEN** pressing E hands over the planks and stone, and the logs stay in the backpack

@@ -3,13 +3,14 @@
 import { createSim, LOCAL_PLAYER, type Command, type GameState, type Sim, type SimEvent } from '../sim'
 import { createRunner, type Runner } from '../sim/runner'
 
+/** Commands applied straight away while the game is paused (the Settings page). */
+const APPLY_WHILE_PAUSED = new Set<Command['type']>(['setTownSetting'])
+
 export type ToolMode =
   | { kind: 'play' }
   | { kind: 'build'; building: string | null; rot: 0 | 1 | 2 | 3 }
   | { kind: 'move'; id: string | null; rot: 0 | 1 | 2 | 3 }
-  | { kind: 'paint'; floor: 'path' | 'flowerbed' | 'none' }
-  | { kind: 'area'; residentId: string }
-  | { kind: 'route'; residentId: string; from: string | null }
+  | { kind: 'paint'; floor: 'path' | 'flowerbed' | 'road' | 'none' }
   | { kind: 'land' }
 
 export interface UiState {
@@ -17,7 +18,11 @@ export interface UiState {
   /** Entity whose in-world panel is open. */
   panel: string | null
   paused: boolean
+  /** The Settings page is open (over the pause menu). */
+  settingsOpen: boolean
   notebookOpen: boolean
+  /** The town jobs board is open (J). */
+  jobsOpen: boolean
   notices: { id: number; text: string; at: number }[]
 }
 
@@ -36,8 +41,6 @@ export interface ViewState {
   pan: { x: number; z: number } | null
   /** Screen-space pan input from WASD while in build mode. */
   panInput: { x: number; y: number }
-  /** Tiles being painted as a worker's work area (area mode). */
-  areaDraft: number[]
 }
 
 export interface Session {
@@ -68,15 +71,19 @@ export function createSession(state: GameState): Session {
     sim,
     runner,
     playerId: LOCAL_PLAYER,
-    view: { avatar: null, target: { x: state.map.spawnX + 0.5, z: state.map.spawnZ + 0.5 }, viewHeight: 14, pan: null, panInput: { x: 0, y: 0 }, areaDraft: [] },
+    view: { avatar: null, target: { x: state.map.spawnX + 0.5, z: state.map.spawnZ + 0.5 }, viewHeight: 14, pan: null, panInput: { x: 0, y: 0 } },
     alpha: 0,
-    ui: { mode: { kind: 'play' }, panel: null, paused: false, notebookOpen: !state.settings.notebookHidden, notices: [] },
+    ui: { mode: { kind: 'play' }, panel: null, paused: false, settingsOpen: false, notebookOpen: !state.settings.notebookHidden, jobsOpen: false, notices: [] },
     send(cmd) {
       sim.submit({ ...cmd, playerId: cmd.playerId ?? LOCAL_PLAYER } as Command)
+      if (runner.paused && APPLY_WHILE_PAUSED.has(cmd.type)) sim.flush() // the Settings page, without advancing time
     },
     setUi(patch) {
       session.ui = { ...session.ui, ...patch }
-      if ('paused' in patch) runner.paused = !!patch.paused
+      if ('paused' in patch) {
+        runner.paused = !!patch.paused
+        if (!patch.paused) session.ui = { ...session.ui, settingsOpen: false }
+      }
       for (const l of uiListeners) l()
     },
     subscribeUi(fn) {
