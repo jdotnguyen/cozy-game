@@ -11,7 +11,7 @@ import { onInteractBuilding, startActing } from './interact'
 export const PANEL_REACH = TUNING.interactReach + 1.5
 
 export function isStorage(b: BuildingEntity): boolean {
-  return b.type === 'crate' || b.type === 'storageShed'
+  return b.type === 'crate' || b.type === 'storageShed' || b.type === 'warehouse'
 }
 
 /** Move up to qty of item between a player's backpack and a storage building. Returns moved count. */
@@ -54,3 +54,4 @@ function depositAtStorage(s: GameState, p: Player, b: BuildingEntity, ctx: SimCo
 
 onInteractBuilding('crate', depositAtStorage)
 onInteractBuilding('storageShed', depositAtStorage)
+onInteractBuilding('warehouse', depositAtStorage)

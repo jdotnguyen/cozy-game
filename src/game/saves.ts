@@ -2,10 +2,10 @@
 // save files (save-game spec; design.md, Decision 11).
 import { del, get, set } from 'idb-keyval'
 import type { GameState } from '../sim'
-import { migrateV1, migrateV2 } from '../sim/migrate'
+import { migrateV1, migrateV2, migrateV3 } from '../sim/migrate'
 import { dayNumber } from '../sim/time'
 
-export const SAVE_FORMAT_VERSION = 3
+export const SAVE_FORMAT_VERSION = 4
 
 export interface SaveFile {
   formatVersion: number
@@ -33,6 +33,7 @@ export const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record
   1: (file) => ({ ...file, formatVersion: 2, state: migrateV1(file.state) }),
   // Version 3: the town bars, tiers and level replace charm (new-game-progression).
   2: (file) => ({ ...file, formatVersion: 3, state: migrateV2(file.state) }),
+  3: (file) => ({ ...file, formatVersion: 4, state: migrateV3(file.state) }),
 }
 
 export function wrap(state: GameState): SaveFile {

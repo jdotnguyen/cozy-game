@@ -1,13 +1,37 @@
 // Who is working a workplace right now (workplaces spec: workplaces produce only when worked).
 // Kept free of feature imports so production, economy and workers can all use it.
-import { isWorkday } from './time'
+import { decorDef } from './decor'
+import { hasAbility } from './tiers'
+import { isWorkday, timeOfDay } from './time'
 import { TUNING } from './tuning'
 import type { BuildingEntity, GameState, ResidentEntity } from './types'
 import { distanceToEntity } from './world'
 
-/** A staff member on duty at their workplace: it is the workday and they are within reach of it. */
+/** In the evening-hours window: from dusk until 2 in-game hours after (town-progression spec, Evening hours). */
+export function isEvening(s: GameState): boolean {
+  const t = timeOfDay(s)
+  return t >= TUNING.duskAt && t < TUNING.duskAt + TUNING.eveningHours
+}
+
+/** A lamp, or a Lamplight decoration, stands within reach of this building's light. */
+export function litByLamp(s: GameState, b: BuildingEntity): boolean {
+  for (const e of Object.values(s.entities)) {
+    if (e.kind !== 'building') continue
+    const light = e.type === 'lamp' || (e.type === 'decor' && decorDef(e.decor)?.set === 'lamplight')
+    if (light && distanceToEntity(b, e.x + e.w / 2, e.z + e.d / 2) <= TUNING.eveningLampRadius) return true
+  }
+  return false
+}
+
+/** Open for work: the workday, or with Evening hours, the evening at a workplace with a lamp beside it. */
+export function isOpenFor(s: GameState, b: BuildingEntity | null): boolean {
+  if (isWorkday(s)) return true
+  return !!b && isEvening(s) && hasAbility(s, 'eveningHours') && litByLamp(s, b)
+}
+
+/** A staff member on duty at their workplace: it is open and they are within reach of it. */
 export function onDutyAt(s: GameState, r: ResidentEntity, b: BuildingEntity): boolean {
-  return r.workplaceId === b.id && !r.atHome && isWorkday(s) && distanceToEntity(b, r.x, r.z) <= TUNING.interactReach
+  return r.workplaceId === b.id && !r.atHome && isOpenFor(s, b) && distanceToEntity(b, r.x, r.z) <= TUNING.interactReach
 }
 
 /** Staff on duty at a workplace, in hiring order. */

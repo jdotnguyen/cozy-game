@@ -6,7 +6,7 @@ import { countItem } from '../sim/inventory'
 import { goalTarget } from '../game/tracking'
 import { decorDef } from '../sim/decor'
 import { abilityLabel, hasAbility } from '../sim/tiers'
-import { decorChoice, decorGroups, parseBuildChoice } from './buildModel'
+import { decorChoice, decorGroups, menuEntry, parseBuildChoice } from './buildModel'
 import { itemIcon } from './icons'
 import './build.css'
 
@@ -20,7 +20,7 @@ function costText(type: BuildingType): string {
 export function BuildMenu() {
   const session = useSession()
   const mode = useUi((u) => u.mode)
-  const unlocked = useSimSelector((s) => s.unlockedBuildings, jsonEqual)
+  const entries = useSimSelector((s) => BUILD_MENU.map((type) => menuEntry(s, type)), jsonEqual)
   const decoCounts = useSimSelector((s) => {
     const p = s.players[session.playerId]
     return p ? { bench: countItem(p.backpack, 'bench'), birdhouse: countItem(p.backpack, 'birdhouse'), fence: countItem(p.backpack, 'fence') } : {}
@@ -44,14 +44,13 @@ export function BuildMenu() {
   return (
     <div className="build-menu" role="menu" aria-label="Build menu">
       <h3>Build</h3>
-      {BUILD_MENU.map((type) => {
+      {entries.map(({ type, available, note }) => {
         const def = BUILDINGS[type]
-        const isUnlocked = unlocked.includes(type)
-        if (!isUnlocked) {
+        if (!available) {
           return (
             <button key={type} type="button" className="build-item locked" disabled>
-              <span>🔒 {def.name}</span>
-              <span className="cost">Locked</span>
+              <span>{note === 'The town already has one' ? '' : '🔒 '}{def.name}</span>
+              <span className="cost">{note}</span>
             </button>
           )
         }

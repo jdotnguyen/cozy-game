@@ -118,7 +118,8 @@ describe("Mayor's Notebook", () => {
     // each goal pays at most a medium reward.
     for (const g of GOALS) expect(g.reward, g.id).toBeLessThanOrEqual(TUNING.notebookRewardMedium)
     const total = GOALS.reduce((n, g) => n + g.reward, 0)
-    expect(total).toBeLessThan(TUNING.landBasePrice * 5)
+    // Under six land purchases' worth across all 19 goals (visitors-and-chains added two small ones).
+    expect(total).toBeLessThan(TUNING.landBasePrice * 6)
   })
 
   it('hiding the Notebook is a saved setting', () => {

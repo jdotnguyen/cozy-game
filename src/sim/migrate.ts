@@ -2,10 +2,12 @@
 // on the parsed state: nothing the player built, stored or earned is lost.
 import { BUILDINGS } from './buildings'
 import { emptySlots } from './inventory'
-import { defaultRules, emptyProgress } from './newgame'
+import { defaultRules, emptyProgress, emptyVisitors } from './newgame'
 import { layUpgradeRoad, placeSquareNear } from './square'
 import { priceOf } from './features/economy'
 import { syncProgressQuietly } from './features/progression'
+import { scheduleVisitors } from './features/visitors'
+import { VISITOR_MENU } from './tuning'
 import { Floor, type BuildingEntity, type BuildingType, type GameState, type ItemKind, type PileEntity, type ResidentEntity } from './types'
 import { isOwned } from './world'
 
@@ -92,7 +94,7 @@ export function migrateV2(raw: any): GameState {
   delete s.charm
   s.settings = { ...s.settings, starterTown: false }
   s.progress = emptyProgress()
-  s.formatVersion = 3
+  ;(s as { formatVersion: number }).formatVersion = 3
   seedProgressStats(s)
   syncProgressQuietly(s)
   return s
@@ -121,4 +123,26 @@ function seedProgressStats(s: GameState): void {
   }
   seed('painted:path', paths)
   seed('painted:flowerbed', beds)
+}
+
+/**
+ * Upgrading version 3 towns to version 4 (save-game spec, Upgrading version 3 towns; visitors-and-chains,
+ * Decision 9). Nothing the town has changes. Visitors start fresh, the new town settings take their
+ * defaults, every stall ticks the visitor menu, and buildings get an empty recipe. Reward buildings
+ * and abilities of tiers already reached come from the best scores, so they are available at once.
+ */
+export function migrateV3(raw: any): GameState {
+  const s = raw as GameState
+  s.formatVersion = 4
+  s.visitors = emptyVisitors()
+  scheduleVisitors(s)
+  s.settings = { ...s.settings, rules: { ...defaultRules(), ...s.settings.rules } }
+  for (const e of Object.values(s.entities) as any[]) {
+    if (e.kind !== 'building') continue
+    e.recipe = BUILDINGS[e.type as BuildingType]?.recipes?.[0] ?? null
+    e.autoSells = []
+    if (e.type === 'marketStall') for (const item of VISITOR_MENU) if (item !== 'birdhouse' && !e.sells.includes(item)) e.sells.push(item)
+  }
+  syncProgressQuietly(s)
+  return s
 }

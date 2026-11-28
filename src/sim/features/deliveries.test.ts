@@ -1,5 +1,6 @@
 // Deliveries spec: posting, the oldest-doable queue, couriers, staff fallback, hand deliveries,
 // cancelling, and nothing ever being lost.
+import { VISITOR_MENU } from '../tuning'
 import { describe, expect, it } from 'vitest'
 import { makeBuilding } from '../construct'
 import { addItem, countItem } from '../inventory'
@@ -312,7 +313,7 @@ describe('review fixes', () => {
     makeBuilding(s, 'crate', 30, 30)
     addItem(stall.storage, 'log', 5)
     addItem(stall.storage, 'plank', 5)
-    expect(stall.sells).toEqual(['plank'])
+    expect(stall.sells).toEqual(['plank', ...VISITOR_MENU])
     updateDeliveries(s)
     expect(s.deliveries.map((d) => [d.item, d.qty, d.from, d.to])).toEqual([['log', 5, stall.id, null]])
     expect(takeFrom(stall, 'plank', 5)).toBe(0)

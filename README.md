@@ -31,7 +31,7 @@ npm run dev             # http://localhost:5173
 | WASD / arrows | Walk (pan the camera in build mode) |
 | E | Use what is in front of you: chop, pick up, deliver, sell, store |
 | F | Manage the workplace next to you (staff, limits, what the stall sells) |
-| B | Build mode: buildings, decorations, paths, road, flowerbeds, moving buildings, buying land |
+| B | Build mode: buildings (homes, workplaces, fields, the bakery and more), decorations, paths, road, flowerbeds, moving buildings, buying land |
 | R | Rotate what you are placing |
 | J | Town jobs board: who works where, open vacancies and the delivery queue |
 | N | Mayor's Notebook: goals, and the Guide of tips you have seen |
@@ -45,9 +45,20 @@ New towns start with a small working town beside the Town Square (two cottages w
 
 The town grows in six bars: Comfort, Commerce, Nature, Industry, Culture and Tourism. Each rises with what the town has (homes, workplaces, decorations, paths and flowerbeds) and what it has done (sales, planks sawn, trees planted, crafts, requests, Notebook goals), and never drops. Each bar has ten tiers: odd tiers unlock a set of decorations, bought with coins from the build menu's Decorations section, and even tiers unlock an ability, such as faster paths, managing workplaces from the jobs board, a sapling brush, picking up piles by walking over them, copying buildings and quick travel. Tiers across all bars add up to the town level, from Hamlet to Cozy Capital, and then to endless stars. Click a Notebook goal to track it in the world.
 
+Visitors arrive by day along the road, walk to the Town Square and shop at staffed stalls for bread, apple pie, birdhouses, lanterns and flower pots, paying half as much again as the plain price. Then they rest near the square and leave, showing how their visit went. Stalls keep these goods for visitors; everything else still sells to the market. A wheat field and a bakery (from the first sale) turn wheat into bread. Tiers add more:
+- an orchard and apple pie
+- a craft workshop for lanterns and flower pots
+- a family house and a warehouse
+- a shuttle stop and a train station that bring more visitors
+- evening hours for workplaces with a lamp beside them
+- auto-selling of surplus stock
+- faster regrowth on the town's land
+
+The town's settings set the most visitors at once (0 turns them off) and the auto-sell keep level. Press E at a field, bakery or workshop to put its ingredients in and take out what is ready.
+
 ## Project layout
 
-- `src/sim/`: the headless, deterministic game simulation. It is the only place game rules live, and it changes state only through commands. The town economy lives in `features/workplaces.ts`, `features/deliveries.ts` and `features/workers.ts`; old saves are upgraded by `migrate.ts`.
+- `src/sim/`: the headless, deterministic game simulation. It is the only place game rules live, and it changes state only through commands. The town economy lives in `features/workplaces.ts`, `features/deliveries.ts` and `features/workers.ts`, production chains in `features/recipes.ts`, and visitors in `features/visitors.ts` and `gateways.ts`; old saves are upgraded by `migrate.ts`.
 - `src/render/`: React Three Fiber scene that draws the simulation state.
 - `src/ui/`: React HUD, menus and panels.
 - `src/assets/`: the asset manifest (pack scales, curated models, footprints), the generated model catalog and the colour palette.

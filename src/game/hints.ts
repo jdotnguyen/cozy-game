@@ -1,5 +1,6 @@
 // What E will do on the thing in reach, in words: drives the hint card above the target.
 // Read-only over sim state; mirrors the interact handlers in src/sim/features/*.
+import { recipeOf, recipeProblem } from '../sim/features/recipes'
 import { BUILDINGS } from '../sim/buildings'
 import { remainingNeeds } from '../sim/features/building'
 import { itemToSell, priceOf } from '../sim/features/economy'
@@ -38,6 +39,12 @@ export function hintFor(s: GameState, p: Player, target: Entity | null): Hint | 
     return null
   }
   switch (target.kind) {
+    case 'visitor':
+      return {
+        title: 'Visitor',
+        actions: [],
+        status: target.wants.length ? `Looking for ${target.wants.map((i) => ITEMS[i].name.toLowerCase()).join(' and ')}` : 'Sightseeing',
+      }
     case 'tree':
       return { title: 'Tree', actions: [{ key: 'E', text: 'Chop' }], status: `${target.hp} more chop${target.hp === 1 ? '' : 's'} · drops ${TUNING.logsPerTree} logs` }
     case 'rock': {
@@ -119,7 +126,8 @@ function buildingHint(s: GameState, p: Player, b: Extract<Entity, { kind: 'build
       }
     }
     case 'crate':
-    case 'storageShed': {
+    case 'storageShed':
+    case 'warehouse': {
       const active = p.backpack[p.activeSlot]
       const item = active?.item ?? (p.carried && countItem(p.backpack, p.carried) > 0 ? p.carried : null)
       return {
@@ -135,8 +143,16 @@ function buildingHint(s: GameState, p: Player, b: Extract<Entity, { kind: 'build
         actions: [{ key: 'E', text: 'See requests' }],
         status: `${b.requests.length} open request${b.requests.length === 1 ? '' : 's'}`,
       }
-    default:
-      return null
+    default: {
+      const recipe = recipeOf(b)
+      if (!BUILDINGS[b.type].recipes) return null
+      return {
+        title: name,
+        blurb: recipe ? `Making ${recipe.name.toLowerCase()}` : 'Choose what it makes in Manage',
+        actions: [],
+        status: recipeProblem(s, b) ?? undefined,
+      }
+    }
   }
 }
 

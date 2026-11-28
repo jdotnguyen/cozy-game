@@ -49,6 +49,8 @@ export const GOALS: Goal[] = [
   { id: 'flowerbeds', text: 'Plant 5 flowerbeds', target: 5, progress: st('painted:flowerbed'), bar: 'nature', ...small },
   { id: 'decorateSquare', text: 'Place 3 decorations by the Town Square', target: 3, progress: squareDecorations, bar: 'tourism', ...medium },
   { id: 'threeWorking', text: 'Have 4 residents working', target: 4, progress: working, bar: 'industry', ...medium },
+  { id: 'bakeBread', text: 'Bake 10 bread', target: 10, progress: st('made:bread'), bar: 'industry', ...small },
+  { id: 'welcomeVisitors', text: 'Welcome 10 visitors', target: 10, progress: st('visitors'), bar: 'tourism', ...small },
   { id: 'buildTownhouse', text: 'Build a townhouse', target: 1, progress: st('built:townhouse'), bar: 'comfort', ...medium },
   { id: 'buyLand', text: 'Buy more land', target: 1, progress: (s) => s.land.purchases, bar: 'commerce', ...medium },
 ]

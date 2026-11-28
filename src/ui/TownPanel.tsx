@@ -24,6 +24,8 @@ export function TownPanel() {
       level: s.progress.level,
       stars: s.progress.stars,
       travel: hasAbility(s, 'quickTravel'),
+      visitorsToday: s.visitors.today,
+      visitorsServed: s.visitors.servedToday,
       bars: BARS.map((bar) => ({ bar, best: s.progress.best[bar] })),
     }),
     jsonEqual,
@@ -38,6 +40,7 @@ export function TownPanel() {
         </button>
       </h3>
       {data.stars > 0 && <div className="muted">{'★'.repeat(Math.min(data.stars, 10))} {data.stars} {data.stars === 1 ? 'star' : 'stars'}</div>}
+      <div className="muted">Visitors today: {data.visitorsToday}, {data.visitorsServed} served</div>
       {data.bars.map(({ bar, best }) => {
         const next = nextRewardLabel(bar, best)
         return (

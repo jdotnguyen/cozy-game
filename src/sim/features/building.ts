@@ -16,6 +16,7 @@ import {
   type BlueprintEntity, type BuildingEntity, type BuildingType, type DecorId, type Entity, type GameState, type ItemKind, type Player, type Rotation,
 } from '../types'
 import { addEntity, inBounds, isOwned, newId, tileIndex, tileXZ } from '../world'
+import { buildingUnlockLabel, isRewardBuildingUnlocked } from '../tiers'
 import { onInteract, startActing } from './interact'
 import { dropPile } from './items'
 
@@ -47,7 +48,7 @@ export function placementProblem(s: GameState, type: BuildingType, x: number, z:
   if (decor && decorDef(decor)?.walkable) return null
   const inside = (px: number, pz: number) => px > x - 0.2 && px < x + w + 0.2 && pz > z - 0.2 && pz < z + d + 0.2
   for (const p of Object.values(s.players)) if (inside(p.x, p.z)) return 'Someone is standing there'
-  for (const e of Object.values(s.entities)) if (e.kind === 'resident' && !e.atHome && inside(e.x, e.z)) return 'Someone is standing there'
+  for (const e of Object.values(s.entities)) if (((e.kind === 'resident' && !e.atHome) || e.kind === 'visitor') && inside(e.x, e.z)) return 'Someone is standing there'
   return null
 }
 
@@ -62,14 +63,25 @@ export function shovePiles(s: GameState, x: number, z: number, w: number, d: num
   }
 }
 
+/** In the build menu: a milestone unlocked it, or, for a reward building, its tier is reached. */
 export function isUnlocked(s: GameState, type: BuildingType): boolean {
-  return s.unlockedBuildings.includes(type)
+  if (s.unlockedBuildings.includes(type)) return true
+  return BUILDINGS[type].unlock === 'reward' && isRewardBuildingUnlocked(s, type)
+}
+
+/** A one-per-town building (shuttle stop, train station) that already stands or is planned. */
+export function alreadyHasOne(s: GameState, type: BuildingType): boolean {
+  if (!BUILDINGS[type].onePerTown) return false
+  return Object.values(s.entities).some((e) => (e.kind === 'building' || e.kind === 'blueprint') && e.type === type)
 }
 
 on('placeBlueprint', (s, cmd, ctx, p) => {
   const def = BUILDINGS[cmd.building]
   if (!def) return 'Unknown building'
-  if (!isUnlocked(s, cmd.building)) return `${def.name} is not unlocked yet`
+  if (!isUnlocked(s, cmd.building)) {
+    return def.unlock === 'reward' ? `${def.name} unlocks at ${buildingUnlockLabel(cmd.building)}` : `${def.name} is not unlocked yet`
+  }
+  if (alreadyHasOne(s, cmd.building)) return `The town already has a ${def.name.toLowerCase()}`
   const problem = placementProblem(s, cmd.building, cmd.x, cmd.z, cmd.rot)
   if (problem) return problem
   if (def.decoration && countItem(p.backpack, def.decoration) === 0) return `Craft a ${def.name.toLowerCase()} at the carpentry bench first`

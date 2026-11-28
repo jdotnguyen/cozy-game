@@ -67,6 +67,17 @@ describe('goal tracking', () => {
     expect(goalTarget(s, 'nope', P)).toBeNull()
   })
 
+  it('bakeBread points at a bakery, else the build menu; welcomeVisitors at the Town Square', () => {
+    const { s } = town()
+    expect(goalTarget(s, 'bakeBread', P)).toEqual({ kind: 'build', building: 'bakery' })
+    const bakery = makeBuilding(s, 'bakery', 30, 30)
+    expect(goalTarget(s, 'bakeBread', P)).toEqual({ kind: 'entity', id: bakery.id })
+    expect(goalTarget(s, 'welcomeVisitors', P)).toBeNull()
+    const sq = makeBuilding(s, 'townSquare', 40, 40)
+    s.town.squareId = sq.id
+    expect(goalTarget(s, 'welcomeVisitors', P)).toEqual({ kind: 'entity', id: sq.id })
+  })
+
   it('Chime: completing the tracked goal plays the chime and stops tracking', () => {
     const { session } = town()
     const chime = vi.fn()

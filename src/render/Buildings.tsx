@@ -10,10 +10,13 @@ import { ISO_OFFSET } from './IsoCamera'
 import { NightLight } from './Lighting'
 import { BUILDINGS } from '../sim/buildings'
 import { openManage } from '../game/manage'
+import { RECIPES } from '../sim/features/recipes'
+import { OrchardVisual, WheatFieldVisual } from './Crops'
+import { growthStep } from './growth'
 import { Composite, Model } from './models'
 
 /** 'decor': each piece draws its own model from DECOR (design.md, Decision 4). */
-export const BUILDING_VISUAL: Record<BuildingType, CompositeId | 'cottage' | 'townhouse' | 'decor'> = {
+export const BUILDING_VISUAL: Record<BuildingType, CompositeId | 'cottage' | 'townhouse' | 'decor' | 'wheatField' | 'orchard'> = {
   sawmill: 'sawmill',
   marketStall: 'marketStall',
   carpentryBench: 'carpentryBench',
@@ -30,13 +33,24 @@ export const BUILDING_VISUAL: Record<BuildingType, CompositeId | 'cottage' | 'to
   townhouse: 'townhouse',
   townSquare: 'townSquare',
   decor: 'decor',
+  wheatField: 'wheatField',
+  bakery: 'bakery',
+  orchard: 'orchard',
+  craftWorkshop: 'craftWorkshop',
+  familyHouse: 'familyHouse',
+  warehouse: 'warehouse',
+  shuttleStop: 'shuttleStop',
+  trainStation: 'trainStation',
 }
 
 /** Our rotation is quarter turns clockwise seen from above; three.js yaw is counter-clockwise. */
 export const rotToYaw = (rot: number) => (-rot * Math.PI) / 2
 
-export function BuildingVisual({ type, variant, lightOn = true, decor }: { type: BuildingType; variant: number; lightOn?: boolean; decor?: string }) {
+/** `growth` is a growth step (0..GROWTH_STEPS) for the wheat field and orchard; other buildings ignore it. */
+export function BuildingVisual({ type, variant, lightOn = true, decor, growth = 0 }: { type: BuildingType; variant: number; lightOn?: boolean; decor?: string; growth?: number }) {
   const v = BUILDING_VISUAL[type]
+  if (v === 'wheatField') return <WheatFieldVisual step={growth} />
+  if (v === 'orchard') return <OrchardVisual step={growth} />
   if (v === 'cottage') {
     return (
       <>
@@ -96,6 +110,12 @@ const BuildingNode = memo(function BuildingNode({ b }: { b: BuildingInfo & { w: 
     occluders.set(b.id, g)
     return () => void occluders.delete(b.id)
   }, [b.id])
+  // Crops grow with the recipe's progress; every other building reads 0 (a primitive, so no extra renders).
+  const growth = useSimSelector((s) => {
+    if (b.type !== 'wheatField' && b.type !== 'orchard') return 0
+    const e = s.entities[b.id]
+    return e?.kind === 'building' && e.recipe ? growthStep(e.progress, RECIPES[e.recipe].ticks) : 0
+  })
   return (
     <group
       ref={ref}
@@ -108,7 +128,7 @@ const BuildingNode = memo(function BuildingNode({ b }: { b: BuildingInfo & { w: 
         openManage(session, b.id)
       }}
     >
-      <BuildingVisual type={b.type} variant={b.variant} decor={b.decor} />
+      <BuildingVisual type={b.type} variant={b.variant} decor={b.decor} growth={growth} />
     </group>
   )
 })

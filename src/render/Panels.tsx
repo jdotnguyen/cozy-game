@@ -2,8 +2,10 @@ import { useFrame } from '@react-three/fiber'
 import type { ReactNode } from 'react'
 import { jsonEqual, useSession, useSimSelector, useUi } from '../game/hooks'
 import { joblessResidents, workplaceInfo } from '../game/workplaceInfo'
-import { ITEMS, TUNING, type BuildingEntity, type Entity, type ItemKind, type ResidentEntity } from '../sim'
+import { ITEMS, TUNING, type BuildingEntity, type BuildingType, type Entity, type ItemKind, type RecipeId, type ResidentEntity } from '../sim'
 import { BUILDINGS } from '../sim/buildings'
+import { recipeAvailable, recipeOf, RECIPES } from '../sim/features/recipes'
+import { buildingUnlockLabel } from '../sim/tiers'
 import { priceOf } from '../sim/features/economy'
 import { isAnywherePanel } from '../game/manage'
 import { PANEL_REACH } from '../sim/features/storage'
@@ -84,11 +86,16 @@ function PanelBody({ id, kind }: { id: string; kind: string }) {
   switch (kind) {
     case 'resident': return <ResidentPanel id={id} />
     case 'crate':
-    case 'storageShed': return <StoragePanel id={id} />
+    case 'storageShed':
+    case 'warehouse': return <StoragePanel id={id} />
     case 'sawmill':
     case 'marketStall':
     case 'foresterHut':
-    case 'courierPost': return <WorkplacePanel id={id} kind={kind} />
+    case 'courierPost':
+    case 'wheatField':
+    case 'bakery':
+    case 'orchard':
+    case 'craftWorkshop': return <WorkplacePanel id={id} kind={kind} />
     case 'carpentryBench': return <CarpentryPanel id={id} />
     case 'requestBoard': return <BoardPanel id={id} />
     default: return <SimplePanel id={id} />
@@ -142,6 +149,7 @@ function WorkplaceDetails({ id, kind }: { id: string; kind: string }) {
   const session = useSession()
   const b = useEntity<BuildingEntity>(id)
   if (!b) return null
+  if (BUILDINGS[b.type].recipes) return <RecipeDetails id={id} />
   if (kind === 'sawmill') {
     return (
       <div className="items">
@@ -178,6 +186,42 @@ function WorkplaceDetails({ id, kind }: { id: string; kind: string }) {
     )
   }
   return null
+}
+
+/** Recipe workplaces: the recipe picker, what it holds and what waits, and how far along it is. */
+function RecipeDetails({ id }: { id: string }) {
+  const session = useSession()
+  const b = useEntity<BuildingEntity>(id)
+  const avail = useSimSelector((s) => (Object.keys(RECIPES) as RecipeId[]).filter((r) => recipeAvailable(s, r)), jsonEqual)
+  if (!b) return null
+  const ids = BUILDINGS[b.type].recipes ?? []
+  const recipe = recipeOf(b)
+  const held = b.storage.filter(Boolean) as { item: ItemKind; qty: number }[]
+  const waiting = b.out.filter(Boolean) as { item: ItemKind; qty: number }[]
+  const frac = recipe && b.recipe ? Math.min(1, b.progress / RECIPES[b.recipe].ticks) : 0
+  const list = (o: Partial<Record<ItemKind, number>>) => (Object.entries(o) as [ItemKind, number][]).map(([item, n]) => `${n} ${itemIcon(item)}`).join(' ')
+  return (
+    <>
+      <div className="actions">
+        {ids.map((r) => {
+          const def = RECIPES[r]
+          const ok = avail.includes(r)
+          return (
+            <button key={r} type="button" className={b.recipe === r ? 'on' : ''} disabled={!ok} title={ok ? undefined : `Unlocks at ${buildingUnlockLabel(def.gate as BuildingType)}`} onClick={() => session.send({ type: 'setRecipe', buildingId: id, recipe: r })}>
+              {def.name}{ok ? '' : ` · unlocks at ${buildingUnlockLabel(def.gate as BuildingType)}`}
+            </button>
+          )
+        })}
+      </div>
+      {recipe && <div className="muted">{Object.keys(recipe.inputs).length ? `${list(recipe.inputs)} → ` : ''}{list(recipe.outputs)}</div>}
+      <div className="items">
+        {held.map((sl, i) => <span key={`h${i}`} title="Held">{itemIcon(sl.item)} {sl.qty} in</span>)}
+        {waiting.map((sl, i) => <span key={`w${i}`} title="Waiting for a courier">{itemIcon(sl.item)} {sl.qty} ready</span>)}
+        {!held.length && !waiting.length && <span className="muted">Nothing held</span>}
+      </div>
+      <div className="meter" role="progressbar" aria-label="Progress" aria-valuenow={Math.round(frac * 100)} aria-valuemin={0} aria-valuemax={100}><span style={{ width: `${Math.round(frac * 100)}%` }} /></div>
+    </>
+  )
 }
 
 /** Manage panel: staff, vacancies, staff limit, today and yesterday (workplaces spec). */

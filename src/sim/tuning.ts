@@ -4,7 +4,10 @@
 export const TICK_HZ = 20
 export const secs = (s: number): number => Math.round(s * TICK_HZ)
 
-export type ItemKind = 'log' | 'plank' | 'sawdust' | 'sapling' | 'stone' | 'bench' | 'birdhouse' | 'fence'
+export type ItemKind =
+  | 'log' | 'plank' | 'sawdust' | 'sapling' | 'stone' | 'bench' | 'birdhouse' | 'fence'
+  // Production chains and the visitor menu (visitors-and-chains, Decision 1)
+  | 'wheat' | 'bread' | 'apple' | 'applePie' | 'lantern' | 'flowerPot'
 
 export const ITEMS: Record<ItemKind, { name: string; price: number | null }> = {
   log: { name: 'Log', price: 1 },
@@ -15,6 +18,21 @@ export const ITEMS: Record<ItemKind, { name: string; price: number | null }> = {
   bench: { name: 'Bench', price: 14 },
   birdhouse: { name: 'Birdhouse', price: 18 },
   fence: { name: 'Fence', price: 9 },
+  wheat: { name: 'Wheat', price: 1 },
+  bread: { name: 'Bread', price: 5 },
+  apple: { name: 'Apple', price: 2 },
+  applePie: { name: 'Apple pie', price: 12 },
+  lantern: { name: 'Lantern', price: 14 },
+  flowerPot: { name: 'Flower pot', price: 10 },
+}
+
+/** What visitors shop for. Keepers keep these for visitors rather than selling them to the market. */
+export const VISITOR_MENU: readonly ItemKind[] = ['bread', 'applePie', 'birdhouse', 'lantern', 'flowerPot']
+
+/** What a visitor pays: half as much again as the plain price, rounded up (economy spec, Tourist price). */
+export function touristPrice(item: ItemKind): number | null {
+  const p = ITEMS[item].price
+  return p === null ? null : Math.ceil(p * 1.5)
 }
 
 export const TUNING = {
@@ -82,7 +100,7 @@ export const TUNING = {
   foresterMaxTrees: 12, // trees counted towards a hut's workload
   foresterCarryLogs: 12, // a forester takes logs to the hut once carrying this many
   hutOutSlots: 4,
-  perWorker: { forester: 4, sawyer: 20, keeper: 20, courier: 2 } as Record<WorkRole, number>,
+  perWorker: { forester: 4, sawyer: 20, keeper: 20, courier: 2, farmer: 1, baker: 10, crafter: 10 } as Record<WorkRole, number>,
   workloadCap: 40, // sawmill and stall workload ceiling
 
   // Deliveries (deliveries spec; design.md, Decisions 8-9)
@@ -103,12 +121,36 @@ export const TUNING = {
   notebookBoostSmall: 10,
   notebookBoostMedium: 15,
 
+  // Recipe workplaces (visitors-and-chains, Decision 2)
+  recipeInputTarget: 20, // a staffed recipe workplace keeps up to this many of each input
+  recipeStoreAt: 10, // its output asks to be stored once it holds this many
+  recipeOutSlots: 4,
+  recipeInSlots: 6,
+
+  // Visitors (visitors-and-chains, Decision 4)
+  visitorIntervalSecs: 35, // per gateway at Tourism tier 0; divided by (1 + visitorTierSpeedup x tier)
+  visitorTierSpeedup: 0.15,
+  visitorJitter: 0.2,
+  visitorSpeed: 2.4,
+  visitorRestTicks: secs(6),
+  visitorPatienceTicks: secs(10), // how long a visitor waits at a stall for its keeper to be there
+  visitorRestRadius: 5, // rest by a bench, lamp or decoration this close to the square
+  visitorMaxStayHours: 3, // safety limit, in in-game hours
+  trainEveryHours: 3,
+  trainGroup: 4,
+  visitorArriveFrom: 0.02, // after dawn
+  visitorArriveUntil: 0.04, // before dusk
+  eveningHours: 2 / 24, // Comfort tier 6: open this long after dusk (a fraction of the day)
+  eveningLampRadius: 4,
+  maxVisitors: { default: 8, min: 0, max: 20 },
+  keepLevel: { default: 40, min: 10, max: 99 },
+
   // Paths and flowerbeds
   pathCost: { stone: 1 } as Partial<Record<ItemKind, number>>,
   flowerbedCost: { plank: 1, sapling: 1 } as Partial<Record<ItemKind, number>>,
 }
 
-export type WorkRole = 'forester' | 'sawyer' | 'keeper' | 'courier'
+export type WorkRole = 'forester' | 'sawyer' | 'keeper' | 'courier' | 'farmer' | 'baker' | 'crafter'
 
 /** Coins earned by selling one log, versus processing it into planks first. */
 export function coinsPerLogRaw(): number {

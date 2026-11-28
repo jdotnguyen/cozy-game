@@ -9,6 +9,12 @@ const ICONS: Record<ItemKind, string> = {
   bench: '🪑',
   birdhouse: '🏠',
   fence: '🚧',
+  wheat: '🌾',
+  bread: '🍞',
+  apple: '🍎',
+  applePie: '🥧',
+  lantern: '🏮',
+  flowerPot: '🪴',
 }
 
 export function itemIcon(item: ItemKind): string {

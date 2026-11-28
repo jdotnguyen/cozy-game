@@ -188,21 +188,23 @@ describe('tier rewards (task 2.2)', () => {
     expect(events(sim).filter((e) => e.type === 'tierReached')).toEqual([])
   })
 
-  it('Placeholder rewards: Tourism tier 4 gives its coin gift and says the shuttle stop is coming', () => {
+  it('Placeholder rewards: Tourism tier 7 gives its coin gift and says the harbour set is coming; shipped tiers give none', () => {
     const { sim, s } = blankTown()
     settle(sim)
     const coins = s.coins
-    s.progress.best.tourism = TIER_THRESHOLDS[3]
+    s.progress.best.tourism = TIER_THRESHOLDS[6]
     const ev = events(sim)
     const tiers = ev.filter((e) => e.type === 'tierReached')
-    expect(tiers.map((e) => e.type === 'tierReached' && e.tier)).toEqual([1, 2, 3, 4])
-    const t4 = tiers[3]!
-    expect(t4.type === 'tierReached' && t4.reward).toEqual({ kind: 'later', name: 'Shuttle stop: a second gateway', change: 'change 2' })
-    expect(t4.type === 'tierReached' && t4.gift).toBe(80)
-    // Four tiers reach level 2, which has its own gift.
-    const level = ev.find((e) => e.type === 'levelUp')
-    expect(level).toEqual({ type: 'levelUp', level: 2, gift: 60 })
-    expect(s.coins - coins).toBe(80 + 60)
+    expect(tiers.map((e) => e.type === 'tierReached' && e.tier)).toEqual([1, 2, 3, 4, 5, 6, 7])
+    const at = (n: number) => tiers[n - 1]!
+    expect(at(4).type === 'tierReached' && at(4).reward).toEqual({ kind: 'building', type: 'shuttleStop' })
+    expect(at(4).type === 'tierReached' && at(4).gift).toBe(0)
+    expect(at(6).type === 'tierReached' && at(6).reward).toEqual({ kind: 'building', type: 'trainStation' })
+    expect(at(7).type === 'tierReached' && at(7).reward).toEqual({ kind: 'later', name: 'Harbour set: boats as decoration', change: 'later' })
+    expect(at(7).type === 'tierReached' && at(7).gift).toBe(140)
+    // Only the placeholder pays a tier gift; the rest of the coins are level-up gifts.
+    const levelGifts = ev.reduce((n, e) => n + (e.type === 'levelUp' ? e.gift : 0), 0)
+    expect(s.coins - coins).toBe(140 + levelGifts)
   })
 
   it('a reward shipped later reaches a town already past its tier, with no new tierReached', () => {

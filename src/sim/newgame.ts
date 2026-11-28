@@ -3,17 +3,26 @@ import { BUILDINGS } from './buildings'
 import { emptySlots } from './inventory'
 import { createRng, hashString } from './rng'
 import { TUNING } from './tuning'
-import { BARS, type Bar, type BuildingType, type GameState, type Player, type PlayerId, type ProgressState, type TownRules, type WorldSettings } from './types'
+import { BARS, type Bar, type BuildingType, type GameState, type Player, type PlayerId, type ProgressState, type TownRules, type VisitorsState, type WorldSettings } from './types'
 import { generateWorld } from './worldgen'
 import { syncProgressQuietly } from './features/progression'
+import { scheduleVisitors } from './features/visitors'
 import { placeStarterTown } from './starterTown'
 
 export const LOCAL_PLAYER: PlayerId = 'p1'
 
 export const MAP_SIZES = { small: 64, medium: 96, large: 128 } as const
 
+/** No visitors yet; the first arrivals are scheduled on the first whole second (visitors spec). */
+export function emptyVisitors(): VisitorsState {
+  return { next: {}, day: 0, today: 0, servedToday: 0 }
+}
+
 export function defaultRules(): TownRules {
-  return { courierFallbackSecs: TUNING.courierFallbackSecs.default, morningRebalance: true }
+  return {
+    courierFallbackSecs: TUNING.courierFallbackSecs.default, morningRebalance: true,
+    maxVisitors: TUNING.maxVisitors.default, keepLevel: TUNING.keepLevel.default,
+  }
 }
 
 export function defaultSettings(seed: string): WorldSettings {
@@ -34,7 +43,7 @@ export function newGame(settings: WorldSettings): GameState {
   const n = MAP_SIZES[settings.size]
   const cols = Math.ceil(n / TUNING.areaSize)
   const s: GameState = {
-    formatVersion: 3,
+    formatVersion: 4,
     tick: 0,
     settings: { ...settings, rules: { ...defaultRules(), ...settings.rules } },
     rng: createRng(hashString(settings.seed)),
@@ -62,12 +71,14 @@ export function newGame(settings: WorldSettings): GameState {
     nextRequestId: 1,
     residentsArrived: 0,
     navVersion: 0,
+    visitors: emptyVisitors(),
   }
   generateWorld(s)
   claimStartingLand(s)
   s.players[LOCAL_PLAYER] = createPlayer(LOCAL_PLAYER, settings.playerCharacter, s.map.spawnX + 0.5, s.map.spawnZ + 0.5)
   // The starter town goes in once the mayor stands at spawn (its residents avoid the mayor's look).
   if (s.settings.starterTown) placeStarterTown(s)
+  scheduleVisitors(s)
   // The town's bars start at what it already has, with nothing to celebrate (design.md, Decision 11).
   syncProgressQuietly(s)
   return s

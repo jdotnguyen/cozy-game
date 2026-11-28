@@ -2,7 +2,7 @@
 // module (world.ts for faster paths, commands for abilities) can ask what the town has unlocked
 // (town-progression spec; design.md, Decisions 2 and 3).
 import { DECOR_SETS, type DecorSetId } from './decor'
-import { BARS, type AbilityId, type Bar, type GameState, type TierReward } from './types'
+import { BARS, type AbilityId, type Bar, type BuildingType, type GameState, type TierReward } from './types'
 
 // ---------------------------------------------------------------------------------------------
 // Tiers (design.md, Decision 2).
@@ -51,6 +51,7 @@ export interface TierDef {
 
 const decor = (set: DecorSetId): TierReward => ({ kind: 'decor', set })
 const ability = (id: AbilityId): TierReward => ({ kind: 'ability', id })
+const building = (type: BuildingType): TierReward => ({ kind: 'building', type })
 const later = (name: string, change: string): TierReward => ({ kind: 'later', name, change })
 
 /** Placeholders give 20 x tier coins until the named change ships them; shipped rewards give none. */
@@ -66,9 +67,9 @@ export const TIERS: Record<Bar, TierDef[]> = {
     decor('gardenSeating'),
     ability('fasterPaths'),
     decor('lamplight'),
-    later('Family house: a home for 3', 'change 2'),
+    building('familyHouse'),
     decor('picnic'),
-    later('Evening hours: workplaces near lamps stay open 2 hours after dusk', 'change 2'),
+    ability('eveningHours'),
     later('Cottage gardens: hedges, garden fences and a gate', 'later'),
     later('Bigger backpack: 12 slots', 'later'),
     later('Fountain plaza: ring statue, columns and planters', 'later'),
@@ -78,7 +79,7 @@ export const TIERS: Record<Bar, TierDef[]> = {
     decor('marketDressing'),
     ability('manageAnywhere'),
     decor('signsBins'),
-    later('Auto-sell surplus: storage above a set level is offered to stalls', 'change 2'),
+    ability('autoSell'),
     decor('cafeTerrace'),
     later('Courier carts: couriers carry 30', 'later'),
     later('Market hall dressing', 'later'),
@@ -90,9 +91,9 @@ export const TIERS: Record<Bar, TierDef[]> = {
     decor('wildflowers'),
     ability('plantingBrush'),
     decor('rockGarden'),
-    later('Faster regrowth: stumps on owned land regrow twice as fast', 'change 2'),
+    ability('fasterRegrowth'),
     decor('woodland'),
-    later('Orchards: fruit trees as a farm crop', 'change 2'),
+    building('orchard'),
     later('Bridges: wooden and stone bridges over water', 'later'),
     later('Windmill', 'later'),
     later('Topiary: triangle bushes and large pots', 'later'),
@@ -102,7 +103,7 @@ export const TIERS: Record<Bar, TierDef[]> = {
     decor('workyard'),
     ability('autoPickup'),
     decor('toolshed'),
-    later('Warehouse: large storage with 48 slots', 'change 2'),
+    building('warehouse'),
     decor('yardMachinery'),
     later('Second shift: the sawmill keeps sawing until midnight', 'later'),
     later('Containers: shipping containers', 'later'),
@@ -116,7 +117,7 @@ export const TIERS: Record<Bar, TierDef[]> = {
     decor('gardenArt'),
     later('Festivals: an occasional festival day in the square', 'later'),
     decor('readingNook'),
-    later('Craft workshop: more crafted decorations', 'change 2'),
+    building('craftWorkshop'),
     later('Amphitheatre set', 'later'),
     later('Carousel ride', 'later'),
     later('Fairground set', 'later'),
@@ -126,9 +127,9 @@ export const TIERS: Record<Bar, TierDef[]> = {
     decor('welcome'),
     ability('quickTravel'),
     decor('park'),
-    later('Shuttle stop: a second gateway', 'change 2'),
+    building('shuttleStop'),
     decor('campsite'),
-    later('Train station', 'change 2'),
+    building('trainStation'),
     later('Harbour set: boats as decoration', 'later'),
     later('Overview map', 'later'),
     later('Ferry', 'later'),
@@ -157,6 +158,24 @@ export function abilityTier(id: AbilityId, table = TIERS): { bar: Bar; tier: num
     abilityMemo.set(id, at)
   }
   return at
+}
+
+/** Where a reward building is granted. */
+export function buildingTier(type: BuildingType, table = TIERS): { bar: Bar; tier: number } | null {
+  return grantingTier((r) => r.kind === 'building' && r.type === type, table)
+}
+
+/** A reward building's tier has been reached (sandbox counts as reached). Derived from best, as abilities are. */
+export function isRewardBuildingUnlocked(s: GameState, type: BuildingType, table = TIERS): boolean {
+  if (s.settings.everythingUnlocked) return true
+  const at = buildingTier(type, table)
+  return !!at && barTier(s, at.bar) >= at.tier
+}
+
+/** "Industry tier 4": what unlocks a reward building. */
+export function buildingUnlockLabel(type: BuildingType): string {
+  const at = buildingTier(type)
+  return at ? `${BAR_NAMES[at.bar]} tier ${at.tier}` : 'a later version'
 }
 
 export function decorSetTier(set: DecorSetId, table = TIERS): { bar: Bar; tier: number } | null {

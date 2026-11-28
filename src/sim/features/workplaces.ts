@@ -8,13 +8,14 @@ import { addItem, countItem, spaceFor } from '../inventory'
 import type { SimContext } from '../sim'
 import { system } from '../systems'
 import { crossedTime } from '../time'
-import { TICK_HZ, TUNING } from '../tuning'
-import type { BuildingEntity, EntityId, GameState, ResidentEntity, WorkRole } from '../types'
+import { TICK_HZ, TUNING, VISITOR_MENU } from '../tuning'
+import type { BuildingEntity, EntityId, GameState, ItemKind, ResidentEntity, WorkRole } from '../types'
 import { tileIndex } from '../world'
-import { available, doableCount, releaseClaim } from './deliveries'
+import { doableCount, releaseClaim, townSupply } from './deliveries'
 import { onInteractBuilding, startActing } from './interact'
-import { isSource } from './stock'
 import { canPlantAt } from './trees'
+import { recipeInputs, recipeOf } from './recipes'
+import { effectiveSells } from './stock'
 
 export function roleOf(b: BuildingEntity): WorkRole | null {
   return BUILDINGS[b.type].workplace?.role ?? null
@@ -68,12 +69,6 @@ export function hutPlantSpot(s: GameState, hut: BuildingEntity, px: number, pz: 
   return best
 }
 
-/** Goods of an item waiting anywhere in town (workplace outputs and storage). */
-function townSupply(s: GameState, item: Parameters<typeof available>[2], except?: EntityId): number {
-  let n = 0
-  for (const e of Object.values(s.entities)) if (isSource(e) && e.id !== except) n += available(s, e, item)
-  return n
-}
 
 /** Raw workload: what is waiting for this workplace to do (design.md, Decision 3). */
 export function rawWorkload(s: GameState, b: BuildingEntity, courierWork: number): number {
@@ -86,10 +81,24 @@ export function rawWorkload(s: GameState, b: BuildingEntity, courierWork: number
     case 'sawyer': return Math.min(TUNING.workloadCap, b.logsIn + townSupply(s, 'log', b.id))
     case 'keeper': {
       let n = 0
-      for (const item of b.sells) n += countItem(b.storage, item) + townSupply(s, item)
-      return Math.min(TUNING.workloadCap, n)
+      let menu = false
+      for (const item of effectiveSells(b)) {
+        const held = countItem(b.storage, item) + townSupply(s, item)
+        n += held
+        if (held > 0 && VISITOR_MENU.includes(item)) menu = true
+      }
+      // Visitors buy one at a time, so any visitor-menu goods to sell keep a keeper on (visitors spec).
+      return Math.min(TUNING.workloadCap, menu ? Math.max(n, TUNING.perWorker.keeper) : n)
     }
     case 'courier': return courierWork
+    // A field or orchard always wants its farmer while it has room for the harvest.
+    case 'farmer': return recipeOf(b) && spaceFor(b.out, Object.keys(recipeOf(b)?.outputs ?? {})[0] as ItemKind) > 0 ? TUNING.perWorker.farmer : 0
+    case 'baker':
+    case 'crafter': {
+      let n = 0
+      for (const item of recipeInputs(b)) n += countItem(b.storage, item) + townSupply(s, item, b.id)
+      return Math.min(TUNING.workloadCap, n)
+    }
     default: return 0
   }
 }

@@ -2,12 +2,14 @@
 // them (settings spec). The Settings page and the new-town screen read the same list.
 import { on } from './commands'
 import { TUNING } from './tuning'
-import type { GameState, WorldSettings } from './types'
+import type { AbilityId, GameState, WorldSettings } from './types'
 
 interface Base {
   key: string
   label: string
   description: string
+  /** Shown only once the town has this tier ability (the keep level needs Auto-sell surplus). */
+  requires?: AbilityId
 }
 
 export interface NumberSetting extends Base {
@@ -52,6 +54,33 @@ export const TOWN_SETTINGS: readonly TownSetting[] = [
     default: true,
     get: (w) => w.rules.morningRebalance,
     set: (w, v) => { w.rules.morningRebalance = v },
+  },
+  {
+    key: 'maxVisitors',
+    kind: 'number',
+    label: 'Most visitors at once',
+    description: 'How many visitors can be in town at the same time. 0 turns visitors off.',
+    min: TUNING.maxVisitors.min,
+    max: TUNING.maxVisitors.max,
+    step: 1,
+    unit: '',
+    default: TUNING.maxVisitors.default,
+    get: (w) => w.rules.maxVisitors,
+    set: (w, v) => { w.rules.maxVisitors = v },
+  },
+  {
+    key: 'keepLevel',
+    kind: 'number',
+    label: 'Auto-sell keep level',
+    description: 'Stalls sell what storage holds above this many of each item.',
+    min: TUNING.keepLevel.min,
+    max: TUNING.keepLevel.max,
+    step: 5,
+    unit: '',
+    default: TUNING.keepLevel.default,
+    requires: 'autoSell',
+    get: (w) => w.rules.keepLevel,
+    set: (w, v) => { w.rules.keepLevel = v },
   },
   {
     key: 'showNotebook',

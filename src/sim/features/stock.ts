@@ -6,23 +6,36 @@ import { remainingNeeds } from './building'
 import { priceOf } from './economy'
 import { feedSawmill } from './production'
 import { isStorage } from './storage'
+import { isRecipeWorkplace, recipeInputs } from './recipes'
 
 export { isStorage }
 
 /** Buildings goods can be fetched from: workplace outputs, storage, and stock a stall no longer sells. */
 export function isSource(e: Entity): e is BuildingEntity {
-  return e.kind === 'building' && (isStorage(e) || e.type === 'sawmill' || e.type === 'foresterHut' || e.type === 'marketStall')
+  return e.kind === 'building' && (isStorage(e) || e.type === 'sawmill' || e.type === 'foresterHut' || e.type === 'marketStall' || isRecipeWorkplace(e))
+}
+
+/** What a stall sells: the items ticked in its panel, plus surplus with Auto-sell (economy spec). */
+export function effectiveSells(stall: BuildingEntity): ItemKind[] {
+  if (!stall.autoSells.length) return stall.sells
+  return [...stall.sells, ...stall.autoSells.filter((i) => !stall.sells.includes(i))]
 }
 
 /** A stall's stock it no longer sells (unticked), which couriers may take away. */
 function unsold(src: BuildingEntity, item: ItemKind): number {
-  return src.sells.includes(item) ? 0 : countItem(src.storage, item)
+  return effectiveSells(src).includes(item) ? 0 : countItem(src.storage, item)
+}
+
+/** Inputs a recipe workplace holds that its current recipe doesn't use (after switching recipe). */
+export function leftoverAt(src: BuildingEntity, item: ItemKind): number {
+  return recipeInputs(src).includes(item) ? 0 : countItem(src.storage, item)
 }
 
 /** How many of `item` a source holds. */
 export function heldAt(src: BuildingEntity, item: ItemKind): number {
   if (src.type === 'sawmill') return item === 'plank' ? src.planksOut : 0
   if (src.type === 'foresterHut') return countItem(src.out, item)
+  if (isRecipeWorkplace(src)) return countItem(src.out, item) + leftoverAt(src, item)
   if (isStorage(src)) return countItem(src.storage, item)
   if (src.type === 'marketStall') return unsold(src, item)
   return 0
@@ -31,9 +44,16 @@ export function heldAt(src: BuildingEntity, item: ItemKind): number {
 /** Items a source holds, as [item, qty] in slot order. */
 export function heldItems(src: BuildingEntity): [ItemKind, number][] {
   if (src.type === 'sawmill') return src.planksOut > 0 ? [['plank', src.planksOut]] : []
+  if (isRecipeWorkplace(src)) {
+    const out = new Map<ItemKind, number>()
+    for (const sl of src.out) if (sl) out.set(sl.item, (out.get(sl.item) ?? 0) + sl.qty)
+    for (const sl of src.storage) if (sl && leftoverAt(src, sl.item) > 0) out.set(sl.item, (out.get(sl.item) ?? 0) + sl.qty)
+    return [...out]
+  }
   const slots = src.type === 'foresterHut' ? src.out : isStorage(src) || src.type === 'marketStall' ? src.storage : []
   const out = new Map<ItemKind, number>()
-  for (const sl of slots) if (sl && !(src.type === 'marketStall' && src.sells.includes(sl.item))) out.set(sl.item, (out.get(sl.item) ?? 0) + sl.qty)
+  const sells = src.type === 'marketStall' ? effectiveSells(src) : []
+  for (const sl of slots) if (sl && !sells.includes(sl.item)) out.set(sl.item, (out.get(sl.item) ?? 0) + sl.qty)
   return [...out]
 }
 
@@ -47,6 +67,10 @@ export function takeFrom(src: BuildingEntity, item: ItemKind, qty: number): numb
     return n
   }
   if (src.type === 'foresterHut') return removeItem(src.out, item, qty)
+  if (isRecipeWorkplace(src)) {
+    const n = removeItem(src.out, item, qty)
+    return n + removeItem(src.storage, item, Math.min(qty - n, leftoverAt(src, item)))
+  }
   if (isStorage(src)) return removeItem(src.storage, item, qty)
   if (src.type === 'marketStall') return removeItem(src.storage, item, Math.min(qty, unsold(src, item)))
   return 0
@@ -56,12 +80,17 @@ export function takeFrom(src: BuildingEntity, item: ItemKind, qty: number): numb
 export function roomAt(dest: Entity, item: ItemKind): number {
   if (dest.kind === 'blueprint') return dest.constructing < 0 ? remainingNeeds(dest)[item] ?? 0 : 0
   if (dest.kind !== 'building') return 0
+  if (isRecipeWorkplace(dest)) {
+    if (!recipeInputs(dest).includes(item)) return 0
+    return Math.max(0, Math.min(spaceFor(dest.storage, item), TUNING.recipeInputTarget - countItem(dest.storage, item)))
+  }
   switch (dest.type) {
     case 'sawmill': return item === 'log' ? TUNING.sawmillInputCap - dest.logsIn : 0
-    case 'marketStall': return dest.sells.includes(item) && priceOf(item) !== null ? spaceFor(dest.storage, item) : 0
+    case 'marketStall': return effectiveSells(dest).includes(item) && priceOf(item) !== null ? spaceFor(dest.storage, item) : 0
     case 'foresterHut': return item === 'log' || item === 'sapling' ? spaceFor(dest.out, item) : 0
     case 'crate':
-    case 'storageShed': return spaceFor(dest.storage, item)
+    case 'storageShed':
+    case 'warehouse': return spaceFor(dest.storage, item)
     default: return 0
   }
 }
