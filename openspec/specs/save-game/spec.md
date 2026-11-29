@@ -24,7 +24,7 @@ A save SHALL contain everything needed to restore the town exactly:
 - townsfolk, their homes, workplaces and pins
 - the delivery queue and open vacancies
 - the Town Square and the road
-- players and backpacks
+- players, their names and backpacks, including guests who have joined the town
 - coins, requests, Notebook progress and time of day
 - the town bars, tiers rewarded, level and stars
 - recipe workplaces' chosen recipes and progress
@@ -39,6 +39,10 @@ Each save SHALL carry a format version number.
 #### Scenario: Visitors saved
 - **WHEN** a town is saved while 3 visitors are shopping, then loaded
 - **THEN** the same 3 visitors carry on from where they were
+
+#### Scenario: Guests saved as away
+- **WHEN** a host saves while Sam is connected, then loads the town later
+- **THEN** Sam's player and backpack are in the town, marked away, until Sam joins again
 
 ### Requirement: Multiple towns
 The title screen SHALL list saved towns. From the list the player SHALL be able to continue a town, start a new one or delete one. Deleting SHALL require confirmation.
@@ -116,3 +120,25 @@ A safety copy of the version 3 text SHALL be kept, as for earlier versions.
 #### Scenario: Older versions
 - **WHEN** a version 1 or 2 save is loaded
 - **THEN** it is upgraded step by step to version 4 in one load
+
+### Requirement: Only the host saves
+In a shared town, only the host's game SHALL autosave, save on quit or export. A guest's game SHALL never write a save, and Export save file SHALL NOT be offered to a guest.
+
+#### Scenario: Guest leaves
+- **WHEN** a guest leaves a town they played in for an hour
+- **THEN** no town appears in the guest's saved towns list
+
+### Requirement: Upgrading version 4 towns
+Upgrading a version 4 save SHALL:
+- keep everything the town has
+- give the town's player the name "Mayor" and mark no one away
+
+A safety copy of the version 4 text SHALL be kept, as for earlier versions.
+
+#### Scenario: Upgrade a visitor town
+- **WHEN** a version 4 town is loaded
+- **THEN** it opens unchanged, with one player named Mayor
+
+#### Scenario: Older versions to 5
+- **WHEN** a version 1, 2 or 3 save is loaded
+- **THEN** it is upgraded step by step to version 5 in one load
