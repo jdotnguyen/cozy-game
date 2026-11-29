@@ -65,8 +65,8 @@ describe('saves', () => {
   it('rejects invalid files without touching existing saves', async () => {
     await saveTown('keep', playedState())
     const before = JSON.stringify(await listTowns())
-    await expect(importTown('not json at all')).rejects.toThrow(/not a Cozy Town save/)
-    await expect(importTown(JSON.stringify({ hello: 'world' }))).rejects.toThrow(/not a Cozy Town save/)
+    await expect(importTown('not json at all')).rejects.toThrow(/not a Cozy Does It save/)
+    await expect(importTown(JSON.stringify({ hello: 'world' }))).rejects.toThrow(/not a Cozy Does It save/)
     const damaged = JSON.parse(exportText(playedState()))
     damaged.state.map.terrain = [1, 2, 3]
     await expect(importTown(JSON.stringify(damaged))).rejects.toThrow(/damaged/)

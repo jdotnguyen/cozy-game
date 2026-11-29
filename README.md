@@ -1,4 +1,4 @@
-# cozy-game
+# Cozy Does It
 
 Cozy city builder game with automations. An isometric town-builder for the browser, inspired by Go-Go Town and built with Kenney's CC0 3D assets.
 

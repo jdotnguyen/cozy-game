@@ -46,10 +46,10 @@ export class SaveError extends Error {}
 
 /** Validate and migrate a parsed save. Throws SaveError with a friendly message if it is not usable. */
 export function validateSave(raw: unknown): SaveFile {
-  if (!raw || typeof raw !== 'object') throw new SaveError('That file is not a Cozy Town save.')
+  if (!raw || typeof raw !== 'object') throw new SaveError('That file is not a Cozy Does It save.')
   let file = raw as Record<string, unknown>
   const v = file.formatVersion
-  if (typeof v !== 'number' || !Number.isInteger(v) || v < 1) throw new SaveError('That file is not a Cozy Town save.')
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 1) throw new SaveError('That file is not a Cozy Does It save.')
   if (v > SAVE_FORMAT_VERSION) throw new SaveError('That save is from a newer version of the game. Please update to open it.')
   for (let from = v; from < SAVE_FORMAT_VERSION; from++) {
     const m = MIGRATIONS[from]
@@ -87,7 +87,7 @@ export function parseSaveText(text: string): SaveFile {
   try {
     raw = JSON.parse(text)
   } catch {
-    throw new SaveError('That file is not a Cozy Town save.')
+    throw new SaveError('That file is not a Cozy Does It save.')
   }
   return validateSave(raw)
 }

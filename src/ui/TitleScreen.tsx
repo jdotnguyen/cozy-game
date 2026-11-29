@@ -4,7 +4,7 @@ export function TitleScreen({ onNew, onJoin, onCredits, children }: { onNew: () 
   return (
     <div className="screen title">
       <div className="card title-card">
-        <h1 className="logo">Cozy Town</h1>
+        <h1 className="logo">Cozy Does It</h1>
         <p className="tagline">Chop, build, and teach your town to run itself.</p>
         <div className="col">
           <button type="button" data-role="go" data-size="lg" onClick={onNew}>
