@@ -1,6 +1,6 @@
 import { createContext, useContext, useRef, useSyncExternalStore } from 'react'
 import type { GameState } from '../sim'
-import type { Session, UiState } from './session'
+import type { RosterEntry, Session, UiState } from './session'
 
 export const SessionContext = createContext<Session | null>(null)
 
@@ -48,6 +48,17 @@ export function useUi<T>(selector: (ui: UiState) => T): T {
   return useSyncExternalStore(
     (cb) => session.subscribeUi(cb),
     () => selector(session.ui),
+  )
+}
+
+const EMPTY_ROSTER: RosterEntry[] = []
+
+/** Everyone in town (host first) while co-op is on; empty in a solo game. */
+export function useRoster(): RosterEntry[] {
+  const session = useSession()
+  return useSyncExternalStore(
+    (cb) => session.subscribeUi(cb),
+    () => session.net?.roster() ?? EMPTY_ROSTER,
   )
 }
 

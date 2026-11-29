@@ -2,10 +2,10 @@
 // save files (save-game spec; design.md, Decision 11).
 import { del, get, set } from 'idb-keyval'
 import type { GameState } from '../sim'
-import { migrateV1, migrateV2, migrateV3 } from '../sim/migrate'
+import { migrateV1, migrateV2, migrateV3, migrateV4 } from '../sim/migrate'
 import { dayNumber } from '../sim/time'
 
-export const SAVE_FORMAT_VERSION = 4
+export const SAVE_FORMAT_VERSION = 5
 
 export interface SaveFile {
   formatVersion: number
@@ -34,6 +34,8 @@ export const MIGRATIONS: Record<number, (raw: Record<string, unknown>) => Record
   // Version 3: the town bars, tiers and level replace charm (new-game-progression).
   2: (file) => ({ ...file, formatVersion: 3, state: migrateV2(file.state) }),
   3: (file) => ({ ...file, formatVersion: 4, state: migrateV3(file.state) }),
+  // Version 5: player names, away guests and the town's host (online-coop).
+  4: (file) => ({ ...file, formatVersion: 5, state: migrateV4(file.state) }),
 }
 
 export function wrap(state: GameState): SaveFile {
@@ -44,10 +46,10 @@ export class SaveError extends Error {}
 
 /** Validate and migrate a parsed save. Throws SaveError with a friendly message if it is not usable. */
 export function validateSave(raw: unknown): SaveFile {
-  if (!raw || typeof raw !== 'object') throw new SaveError('That file is not a Cozy Town save.')
+  if (!raw || typeof raw !== 'object') throw new SaveError('That file is not a Cozy Does It save.')
   let file = raw as Record<string, unknown>
   const v = file.formatVersion
-  if (typeof v !== 'number' || !Number.isInteger(v) || v < 1) throw new SaveError('That file is not a Cozy Town save.')
+  if (typeof v !== 'number' || !Number.isInteger(v) || v < 1) throw new SaveError('That file is not a Cozy Does It save.')
   if (v > SAVE_FORMAT_VERSION) throw new SaveError('That save is from a newer version of the game. Please update to open it.')
   for (let from = v; from < SAVE_FORMAT_VERSION; from++) {
     const m = MIGRATIONS[from]
@@ -71,9 +73,12 @@ export function validateSave(raw: unknown): SaveFile {
     !!st.land && Array.isArray(st.land.owned) &&
     !!st.entities && typeof st.entities === 'object' &&
     !!st.players && typeof st.players === 'object' && Object.keys(st.players).length > 0 &&
+    typeof st.host === 'string' && !!st.players[st.host] &&
     !!st.rng && typeof st.rng.a === 'number' &&
     !!st.progress && [st.progress.best, st.progress.bonus, st.progress.rewarded].every((o) => !!o && typeof o === 'object')
   if (!ok) throw new SaveError('That save file is damaged or incomplete.')
+  // Nobody is connected to a town that has just been opened: its guests wait, away, until they rejoin (save-game spec).
+  for (const p of Object.values((st as GameState).players)) if (p.id !== st.host) p.away = true
   return { formatVersion: SAVE_FORMAT_VERSION, savedAt: String(file.savedAt ?? new Date().toISOString()), townName: String(file.townName ?? st.settings?.townName ?? 'Cozy Town'), state: st as GameState }
 }
 
@@ -82,7 +87,7 @@ export function parseSaveText(text: string): SaveFile {
   try {
     raw = JSON.parse(text)
   } catch {
-    throw new SaveError('That file is not a Cozy Town save.')
+    throw new SaveError('That file is not a Cozy Does It save.')
   }
   return validateSave(raw)
 }

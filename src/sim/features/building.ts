@@ -15,7 +15,7 @@ import {
   Floor, Terrain,
   type BlueprintEntity, type BuildingEntity, type BuildingType, type DecorId, type Entity, type GameState, type ItemKind, type Player, type Rotation,
 } from '../types'
-import { addEntity, inBounds, isOwned, newId, tileIndex, tileXZ } from '../world'
+import { addEntity, inBounds, isOwned, newId, presentPlayers, tileIndex, tileXZ } from '../world'
 import { buildingUnlockLabel, isRewardBuildingUnlocked } from '../tiers'
 import { onInteract, startActing } from './interact'
 import { dropPile } from './items'
@@ -47,7 +47,7 @@ export function placementProblem(s: GameState, type: BuildingType, x: number, z:
   // Don't trap characters inside the footprint (flat pieces are walked over, so they can't trap anyone).
   if (decor && decorDef(decor)?.walkable) return null
   const inside = (px: number, pz: number) => px > x - 0.2 && px < x + w + 0.2 && pz > z - 0.2 && pz < z + d + 0.2
-  for (const p of Object.values(s.players)) if (inside(p.x, p.z)) return 'Someone is standing there'
+  for (const p of presentPlayers(s)) if (inside(p.x, p.z)) return 'Someone is standing there'
   for (const e of Object.values(s.entities)) if (((e.kind === 'resident' && !e.atHome) || e.kind === 'visitor') && inside(e.x, e.z)) return 'Someone is standing there'
   return null
 }

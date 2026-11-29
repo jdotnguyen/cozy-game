@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { jsonEqual, useSession, useSimSelector, useUi } from '../game/hooks'
+import { jsonEqual, useRoster, useSession, useSimSelector, useUi } from '../game/hooks'
 import { SettingsPage } from './SettingsPage'
 import { ITEMS } from '../sim'
 import { GOALS, visibleGoals } from '../sim/features/notebook'
 import { BAR_NAMES } from '../sim/features/progression'
 import { clockText, dayNumber, phaseOf, timeOfDay } from '../sim/time'
-import { toggleBuild } from '../game/modes'
+import { setNotebookOpen, toggleBuild } from '../game/modes'
 import { goalTarget, needsBuildButton, trackGoal } from '../game/tracking'
 import { seenTipsByTopic, useTips } from '../game/tips'
 import { itemIcon } from './icons'
@@ -19,6 +19,8 @@ const PHASE_ICON = { night: '🌙', dawn: '🌅', day: '☀️', dusk: '🌇' } 
 
 /** Coins, the town level badge and time of day along the top (hud spec). */
 export function TopBar() {
+  const session = useSession()
+  const roster = useRoster()
   const coins = useSimSelector((s) => s.coins)
   const clock = useSimSelector((s) => {
     const t = timeOfDay(s)
@@ -29,6 +31,11 @@ export function TopBar() {
       <Counter className="stat" value={coins} title="Coins">🪙 {coins}</Counter>
       <LevelBadge />
       <span className="stat" title="Time of day">{clock}</span>
+      {session.net?.role === 'host' && session.net.code && (
+        <button type="button" className="invite-chip" data-role="info" data-size="sm" title="Show the room code" onClick={() => session.setUi({ inviteOpen: true })}>
+          {session.net.code} · {roster.length} {roster.length === 1 ? 'player' : 'players'}
+        </button>
+      )}
     </div>
   )
 }
@@ -98,10 +105,7 @@ export function NotebookPanel() {
     jsonEqual,
   )
   const allDone = useSimSelector((s) => GOALS.every((g) => s.notebook.claimed[g.id]))
-  const toggle = (next: boolean) => {
-    session.setUi({ notebookOpen: next })
-    session.send({ type: 'setNotebookHidden', hidden: !next })
-  }
+  const toggle = (next: boolean) => setNotebookOpen(session, next)
   const showTab = useClosedAfterExit(open)
   return (
     <>
@@ -222,8 +226,11 @@ export function PauseMenu({ onExport, onQuit }: { onExport: () => void; onQuit: 
   const session = useSession()
   const paused = useUi((u) => u.paused)
   const settingsOpen = useUi((u) => u.settingsOpen)
+  const roster = useRoster()
   const [exported, setExported] = useState(false)
   if (!paused) return null
+  const guest = session.mode === 'guest'
+  const host = session.net?.role === 'host'
   if (settingsOpen) {
     return (
       <div className="overlay">
@@ -240,18 +247,49 @@ export function PauseMenu({ onExport, onQuit }: { onExport: () => void; onQuit: 
         <button type="button" onClick={() => session.setUi({ settingsOpen: true })}>
           Settings
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            onExport()
-            setExported(true)
-          }}
-        >
-          {exported ? 'Saved a copy ✓' : 'Export save file'}
-        </button>
-        <button type="button" data-role="danger" onClick={onQuit}>
-          Save and quit to title
-        </button>
+        {!guest && (
+          <button type="button" onClick={() => session.setUi({ inviteOpen: true, paused: false })}>
+            Invite friends
+          </button>
+        )}
+        {(guest || host) && roster.length > 0 && (
+          <div className="who-list" aria-label="Who's here">
+            <h4>Who's here</h4>
+            {roster.map((r, i) => (
+              <div key={r.id} className="list-row">
+                <span className="chip" data-role={r.colour}>
+                  {r.name}
+                  {r.id === session.playerId ? ' (you)' : ''}
+                </span>
+                {host && i > 0 && session.net?.removeGuest && (
+                  <button type="button" data-role="danger" data-size="sm" onClick={() => session.net?.removeGuest?.(r.id)}>
+                    Remove
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+        {!guest && (
+          <button
+            type="button"
+            onClick={() => {
+              onExport()
+              setExported(true)
+            }}
+          >
+            {exported ? 'Saved a copy ✓' : 'Export save file'}
+          </button>
+        )}
+        {guest ? (
+          <button type="button" data-role="danger" onClick={() => session.net?.close()}>
+            Leave town
+          </button>
+        ) : (
+          <button type="button" data-role="danger" onClick={onQuit}>
+            Save and quit to title
+          </button>
+        )}
       </Panel>
     </div>
   )

@@ -3,12 +3,13 @@ import { Canvas } from '@react-three/fiber'
 import { useEffect, useMemo } from 'react'
 import { SessionContext } from '../game/hooks'
 import { useKeyboard, type KeyHandlers } from '../game/input'
-import { copyBuilding, rotateTool, setMode, toggleBuild } from '../game/modes'
-import { createSession } from '../game/session'
+import { copyBuilding, rotateTool, setMode, setNotebookOpen, toggleBuild } from '../game/modes'
+import { createSession, type Session } from '../game/session'
 import type { GameState } from '../sim'
 import { GameScene } from '../render/GameScene'
 import { BuildHint, BuildMenu } from './BuildMenu'
 import { BackpackBar, BuildButton, NotebookPanel, Notices, PauseMenu, TopBar } from './Hud'
+import { InvitePanel } from './InvitePanel'
 import { JobsBoard } from './JobsBoard'
 import { Celebrations } from './Celebrations'
 import { TipCards } from './TipCard'
@@ -25,6 +26,8 @@ import { useGameAudio } from '../audio/useGameAudio'
 
 export interface GameViewProps {
   initial: GameState
+  /** A guest's session, already connected to the host's town; used instead of creating one. */
+  session?: Session
   /** The save id, used to welcome each new town once. */
   townId?: string
   /** A town just created (not loaded from the list): it may get the welcome card. */
@@ -35,8 +38,8 @@ export interface GameViewProps {
   onSession?: (session: ReturnType<typeof createSession>) => void | (() => void)
 }
 
-export function GameView({ initial, townId, fresh, onQuit, onExport, onSession }: GameViewProps) {
-  const session = useMemo(() => createSession(initial), [initial])
+export function GameView({ initial, session: given, townId, fresh, onQuit, onExport, onSession }: GameViewProps) {
+  const session = useMemo(() => given ?? createSession(initial), [initial, given])
   useEffect(() => {
     // Exposed for debugging and automated browser checks.
     ;(window as unknown as { cozy?: unknown }).cozy = session
@@ -54,15 +57,14 @@ export function GameView({ initial, townId, fresh, onQuit, onExport, onSession }
       onBuild: () => toggleBuild(session),
       onRotate: () => rotateTool(session),
       onEscape: () => {
-        if (session.ui.settingsOpen) session.setUi({ settingsOpen: false })
+        if (session.ui.inviteOpen) session.setUi({ inviteOpen: false })
+        else if (session.ui.settingsOpen) session.setUi({ settingsOpen: false })
         else if (session.ui.panel) session.setUi({ panel: null })
         else if (session.ui.mode.kind !== 'play') setMode(session, { kind: 'play' })
         else session.setUi({ paused: !session.ui.paused })
       },
       onNotebook: () => {
-        const next = !session.ui.notebookOpen
-        session.setUi({ notebookOpen: next })
-        session.send({ type: 'setNotebookHidden', hidden: !next })
+        setNotebookOpen(session, !session.ui.notebookOpen)
       },
       onManage: () => openManage(session),
       onJobs: () => {
@@ -108,7 +110,14 @@ export function GameView({ initial, townId, fresh, onQuit, onExport, onSession }
           <TipCards townId={townId} fresh={fresh} />
           <Celebrations />
           <Notices />
-          <PauseMenu onExport={() => onExport?.(session.state())} onQuit={() => onQuit(session.state())} />
+          <InvitePanel />
+          <PauseMenu
+            onExport={() => onExport?.(session.state())}
+            onQuit={() => {
+              session.net?.close() // a host stops inviting before leaving the town
+              onQuit(session.state())
+            }}
+          />
         </div>
       </div>
     </SessionContext.Provider>

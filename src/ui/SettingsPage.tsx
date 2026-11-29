@@ -11,7 +11,8 @@ import { hasAbility } from '../sim/tiers'
 import { TOWN_SETTINGS, type TownSetting } from '../sim/townSettings'
 
 interface DeviceSetting {
-  key: keyof Prefs
+  /** Only the volume and graphics prefs show here; the co-op name and character are set when inviting or joining. */
+  key: 'musicVolume' | 'sfxVolume' | 'ambientOcclusion'
   label: string
   description: string
   kind: 'range' | 'boolean'
@@ -106,7 +107,10 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
   const prefs = usePrefs()
   const town = useSimSelector((s) => s.settings, jsonEqual)
   const abilities = useSimSelector((s) => (['autoSell'] as AbilityId[]).filter((a) => hasAbility(s, a)), jsonEqual)
-  const [tab, setTab] = useState<'device' | 'town'>('device')
+  const [pickedTab, setTab] = useState<'device' | 'town'>('device')
+  // A guest can't change the host's town, so they only get the settings kept on this device.
+  const guest = session.mode === 'guest'
+  const tab = guest ? 'device' : pickedTab
   const setTown = (key: string, value: number | boolean) => {
     session.send({ type: 'setTownSetting', key, value })
     if (key === 'showNotebook') session.setUi({ notebookOpen: !!value })
@@ -118,12 +122,14 @@ export function SettingsPage({ onClose }: { onClose: () => void }) {
       aria-label="Settings"
       title="Settings"
       bar={
-        <Tabs
-          label="Settings"
-          value={tab}
-          onChange={setTab}
-          tabs={[{ id: 'device', label: 'This device' }, { id: 'town', label: 'This town' }]}
-        />
+        guest ? undefined : (
+          <Tabs
+            label="Settings"
+            value={tab}
+            onChange={setTab}
+            tabs={[{ id: 'device', label: 'This device' }, { id: 'town', label: 'This town' }]}
+          />
+        )
       }
     >
       {tab === 'device' ? (

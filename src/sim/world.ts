@@ -3,7 +3,7 @@ import { BUILDINGS } from './buildings'
 import { decorDef } from './decor'
 import { hasAbility } from './tiers'
 import { TUNING } from './tuning'
-import { Floor, Terrain, type Entity, type EntityId, type GameState } from './types'
+import { Floor, Terrain, type Entity, type EntityId, type GameState, type Player } from './types'
 
 export function tileIndex(s: GameState, x: number, z: number): number {
   return z * s.map.w + x
@@ -130,4 +130,9 @@ export function entitiesOfKind<K extends Entity['kind']>(s: GameState, kind: K):
   const out: Extract<Entity, { kind: K }>[] = []
   for (const e of Object.values(s.entities)) if (e.kind === kind) out.push(e as Extract<Entity, { kind: K }>)
   return out
+}
+
+/** The players in the world (not away). Every loop over players that affects the world uses this. */
+export function presentPlayers(s: GameState): Player[] {
+  return Object.values(s.players).filter((p) => !p.away)
 }

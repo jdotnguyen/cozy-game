@@ -25,17 +25,17 @@ describe('tips', () => {
   })
 
   it('First hire: the card says residents take jobs where work piles up; More mentions J', () => {
-    tipEvents([{ type: 'hired', residentId: 'r1', workplaceId: 'w1' }])
+    tipEvents([{ type: 'hired', residentId: 'r1', workplaceId: 'w1' }], 'p1')
     expect(currentTip()?.text).toMatch(/jobs where work piles up/)
     expect(currentTip()?.more).toMatch(/\bJ\b/)
   })
 
   it('Never twice: a tip seen once does not show again, even after another hire', () => {
     const hire = { type: 'hired', residentId: 'r1', workplaceId: 'w1' } as const
-    tipEvents([hire])
+    tipEvents([hire], 'p1')
     dismissTip()
     expect(currentTip()).toBeNull()
-    tipEvents([hire])
+    tipEvents([hire], 'p1')
     expect(currentTip()).toBeNull()
   })
 
@@ -112,5 +112,35 @@ describe('tips', () => {
     s.tick = 31 * 20
     checkTips(s, P)
     expect(seenIds()).toContain('courierWaiting')
+  })
+})
+
+describe('tips follow the local player (online-coop)', () => {
+  it('Friend picks up logs: the guest sees the logs tip, the host does not', () => {
+    const pickup = { type: 'pickup', playerId: 'g1', item: 'log', qty: 2 } as const
+    tipEvents([pickup], 'p1')
+    expect(currentTip()).toBeNull()
+    tipEvents([pickup], 'g1')
+    expect(currentTip()?.id).toBe('firstLogs')
+  })
+
+  it('Town moment: a first hire shows the hiring tip to every player', () => {
+    tipEvents([{ type: 'hired', residentId: 'r1', workplaceId: 'w1' }], 'g1')
+    expect(currentTip()?.id).toBe('firstHire')
+  })
+
+  it('First guest: the host sees that coins and the Notebook are shared; the joiner does not', () => {
+    const joined = { type: 'playerJoined', playerId: 'g1', name: 'Sam', rejoin: false } as const
+    tipEvents([joined], 'g1')
+    expect(currentTip()).toBeNull()
+    tipEvents([joined], 'p1')
+    expect(currentTip()?.id).toBe('firstGuest')
+    expect(currentTip()?.text).toMatch(/coins and Notebook/)
+    expect(currentTip()?.text).toMatch(/own backpacks/)
+  })
+
+  it('the Co-op topic has tips for opening a room and joining as a guest', () => {
+    const coop = TIPS.filter((t) => t.topic === 'Co-op').map((t) => t.id)
+    expect(coop).toEqual(['roomOpened', 'firstGuest', 'joinedAsGuest'])
   })
 })

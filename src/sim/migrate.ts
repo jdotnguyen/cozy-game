@@ -133,7 +133,7 @@ function seedProgressStats(s: GameState): void {
  */
 export function migrateV3(raw: any): GameState {
   const s = raw as GameState
-  s.formatVersion = 4
+  ;(s as { formatVersion: number }).formatVersion = 4
   s.visitors = emptyVisitors()
   scheduleVisitors(s)
   s.settings = { ...s.settings, rules: { ...defaultRules(), ...s.settings.rules } }
@@ -144,5 +144,24 @@ export function migrateV3(raw: any): GameState {
     if (e.type === 'marketStall') for (const item of VISITOR_MENU) if (item !== 'birdhouse' && !e.sells.includes(item)) e.sells.push(item)
   }
   syncProgressQuietly(s)
+  return s
+}
+
+/**
+ * Upgrading version 4 towns to version 5 (save-game spec, Upgrading version 4 towns; online-coop,
+ * Migration Plan). Nothing changes but the new player fields: the town's one player is its host,
+ * named Mayor, and no one is away.
+ */
+export function migrateV4(raw: any): GameState {
+  const s = raw as GameState
+  s.formatVersion = 5
+  const ids = Object.keys(s.players)
+  s.host = (ids.includes('p1') ? 'p1' : ids[0]) ?? 'p1'
+  s.nextGuest = 1
+  for (const p of Object.values(s.players) as any[]) {
+    p.name = typeof p.name === 'string' && p.name ? p.name : 'Mayor'
+    p.away = false
+    p.key = null
+  }
   return s
 }

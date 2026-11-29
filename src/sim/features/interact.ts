@@ -69,7 +69,9 @@ on('interact', (s, cmd, ctx, p) => {
   if (cmd.targetId) {
     target = s.entities[cmd.targetId] ?? null
     if (!target) return 'That is no longer there'
-    if (distanceToEntity(target, p.x, p.z) > TUNING.interactReach) return 'Too far away'
+    // A guest's walking is predicted on their screen, so the host allows them a little slack (online-coop design, Decision 7).
+    const reach = TUNING.interactReach + (p.key ? TUNING.guestReachSlack : 0)
+    if (distanceToEntity(target, p.x, p.z) > reach) return 'Too far away'
     if (!targetable(s, p, target)) return 'Nothing to do there'
   } else {
     target = findInteractTarget(s, p)

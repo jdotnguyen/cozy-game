@@ -16,6 +16,7 @@ export function on<T extends CommandType>(type: T, handler: Handler<T>): void {
 export function applyCommand(s: GameState, cmd: Command, ctx: SimContext): string | void {
   const player = s.players[cmd.playerId]
   if (!player) return 'Unknown player'
+  if (player.away) return 'That player has left the town'
   const h = handlers[cmd.type] as Handler<CommandType> | undefined
   if (!h) return `Command ${cmd.type} is not available yet`
   return h(s, cmd as never, ctx, player)

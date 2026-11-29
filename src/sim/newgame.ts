@@ -1,6 +1,5 @@
 // Creating a fresh town from settings.
 import { BUILDINGS } from './buildings'
-import { emptySlots } from './inventory'
 import { createRng, hashString } from './rng'
 import { TUNING } from './tuning'
 import { BARS, type Bar, type BuildingType, type GameState, type Player, type PlayerId, type ProgressState, type TownRules, type VisitorsState, type WorldSettings } from './types'
@@ -8,6 +7,7 @@ import { generateWorld } from './worldgen'
 import { syncProgressQuietly } from './features/progression'
 import { scheduleVisitors } from './features/visitors'
 import { placeStarterTown } from './starterTown'
+import { makePlayer } from './features/players'
 
 export const LOCAL_PLAYER: PlayerId = 'p1'
 
@@ -33,18 +33,17 @@ export function defaultSettings(seed: string): WorldSettings {
 }
 
 export function createPlayer(id: PlayerId, character: string, x: number, z: number): Player {
-  return {
-    id, character, x, z, facing: 0, moveX: 0, moveY: 0, moving: false,
-    backpack: emptySlots(TUNING.backpackSlots), activeSlot: 0, carried: null, cooldown: 0, acting: 0,
-  }
+  return makePlayer(id, character, x, z)
 }
 
 export function newGame(settings: WorldSettings): GameState {
   const n = MAP_SIZES[settings.size]
   const cols = Math.ceil(n / TUNING.areaSize)
   const s: GameState = {
-    formatVersion: 4,
+    formatVersion: 5,
     tick: 0,
+    host: LOCAL_PLAYER,
+    nextGuest: 1,
     settings: { ...settings, rules: { ...defaultRules(), ...settings.rules } },
     rng: createRng(hashString(settings.seed)),
     map: {

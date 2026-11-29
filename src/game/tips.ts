@@ -17,10 +17,10 @@ export type TipTopic = 'Getting started' | 'Workers & jobs' | 'Businesses' | 'Vi
 export const TIP_TOPICS: readonly TipTopic[] = ['Getting started', 'Workers & jobs', 'Businesses', 'Visitors', 'Building', 'Co-op']
 
 /** Moments that come from the UI rather than the sim. */
-export type TipAction = 'buildOpened' | 'manageOpened' | 'jobsOpened' | 'goalTracked'
+export type TipAction = 'buildOpened' | 'manageOpened' | 'jobsOpened' | 'goalTracked' | 'roomOpened' | 'joinedAsGuest'
 
 export type TipTrigger =
-  | { kind: 'event'; type: SimEvent['type']; match?: (e: SimEvent) => boolean }
+  | { kind: 'event'; type: SimEvent['type']; match?: (e: SimEvent, playerId: string) => boolean }
   | { kind: 'action'; action: TipAction }
   /** Checked once a second. */
   | { kind: 'state'; test: (s: GameState, playerId: string) => boolean }
@@ -154,6 +154,24 @@ export const TIPS: readonly Tip[] = [
     text: 'Click to place, R to rotate, B or Esc to close.',
     more: 'Pick a building from the menu, then click a free tile.\nWASD pans the view while you build.',
     trigger: { kind: 'action', action: 'buildOpened' },
+  },
+  {
+    id: 'roomOpened', topic: 'Co-op',
+    text: 'Share the room code: friends join from the title screen.',
+    more: 'They choose Join a friend and type the code.\nShare it only with friends: players can see each other’s IP address.',
+    trigger: { kind: 'action', action: 'roomOpened' },
+  },
+  {
+    id: 'firstGuest', topic: 'Co-op',
+    text: 'Friends share your coins and Notebook, but keep their own backpacks.',
+    more: 'Everyone can build and spend from the town’s coins.\nOnly you can change This town settings.',
+    trigger: { kind: 'event', type: 'playerJoined', match: (e, playerId) => e.type === 'playerJoined' && e.playerId !== playerId },
+  },
+  {
+    id: 'joinedAsGuest', topic: 'Co-op',
+    text: 'This town saves on the host’s device, not yours.',
+    more: 'Come back from this device and you keep your backpack.\nThe host can change the town’s settings.',
+    trigger: { kind: 'action', action: 'joinedAsGuest' },
   },
 ]
 
@@ -327,10 +345,21 @@ export function fireTip(id: string): void {
 }
 
 /** Fire tips whose trigger is one of these sim events. */
-export function tipEvents(events: SimEvent[]): void {
+/**
+ * Events that are a player's own action (a pickup, a craft) count only for that player; town
+ * moments count for everyone (tips spec, Tips follow the local player). Join and leave events
+ * name the player they are about, not who acted.
+ */
+function forPlayer(e: SimEvent, playerId: string): boolean {
+  if (e.type === 'playerJoined' || e.type === 'playerLeft') return true
+  return !('playerId' in e) || e.playerId === null || e.playerId === playerId
+}
+
+export function tipEvents(events: SimEvent[], playerId: string): void {
   for (const e of events) {
+    if (!forPlayer(e, playerId)) continue
     for (const t of TIPS) {
-      if (t.trigger.kind === 'event' && t.trigger.type === e.type && (!t.trigger.match || t.trigger.match(e))) fireTip(t.id)
+      if (t.trigger.kind === 'event' && t.trigger.type === e.type && (!t.trigger.match || t.trigger.match(e, playerId))) fireTip(t.id)
     }
   }
 }
@@ -349,7 +378,7 @@ export function tipAction(_session: Session, action: TipAction): void {
 
 /** Listen for tip moments in one session. Returns the cleanup. */
 export function attachTips(session: Session): () => void {
-  const off = session.onEvents(tipEvents)
+  const off = session.onEvents((events) => tipEvents(events, session.playerId))
   const timer = setInterval(() => checkTips(session.state(), session.playerId), 1000)
   return () => {
     off()

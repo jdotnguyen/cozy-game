@@ -116,7 +116,9 @@ export function applyTownSetting(w: WorldSettings, key: string, value: number | 
   else def.set(w, Math.round(value as number))
 }
 
-on('setTownSetting', (s: GameState, cmd) => {
+export const HOST_ONLY_SETTINGS = 'Only the host can change town settings'
+on('setTownSetting', (s: GameState, cmd, _ctx, p) => {
+  if (p.id !== s.host) return HOST_ONLY_SETTINGS
   const problem = townSettingProblem(cmd.key, cmd.value)
   if (problem) return problem
   applyTownSetting(s.settings, cmd.key, cmd.value)

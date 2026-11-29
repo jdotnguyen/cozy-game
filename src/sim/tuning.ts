@@ -45,6 +45,7 @@ export const TUNING = {
   autoPickupClearRadius: 1.5,
   playerRadius: 0.28,
   interactReach: 1.7, // tiles from player centre
+  guestReachSlack: 0.25, // extra reach for co-op guests' targeted actions
   actionCooldownTicks: secs(0.35),
 
   // Inventory
